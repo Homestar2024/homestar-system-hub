@@ -1,4 +1,5 @@
 // v0.77 2026-11-27 (Jacob): Jacob's Today tiles - Needs you = urgent cards from ANY lane (priority urgent, needsYou flag set by Claude, or a card Calvin gave Jacob that he hasn't started); 'This week' replaced by 'Calvin's correspondence' (brief section). Calvin's tiles unchanged.
+// v0.84 2026-11-29 (Calvin): card panel never wider than the screen - long Job # pill clamps to one line with ...; all text wraps.
 // v0.83 2026-11-29 (Calvin): card Details gets Housecall Pro pills (nlHcpLinks).
 // v0.73 2026-11-27 (Calvin): Board schedule keeps the last Housecall Pro copy (no 6 h cut-off / brief fallback while the copy covers today); header shows "from HCP as of <time>".
 // v0.47 2026-11-24 (Jacob): phone lane buttons like the mockup (separate, 10px corners, lane colour tint, selected = filled).
@@ -618,6 +619,7 @@ const NL2CSS=`.n2 .n2h{background:var(--surface);border:1px solid var(--line);bo
 .n2 .sumc{border-radius:12px;padding:10px 12px;margin:0 0 12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-left:4px solid var(--accent);font-size:14px;line-height:1.45}
 .n2 .sumc>b{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
 .n2 .tiles2{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 12px}.n2 .tiles2 a{display:block;text-align:center;text-decoration:none;font-weight:700;font-size:13px;color:var(--accent);background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:12px;padding:10px 6px}
+.n2{max-width:100%;overflow-x:hidden;overflow-wrap:anywhere}.n2 .n2p .pill{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-transform:none;letter-spacing:0;border:0;line-height:1.35}.n2 .ndl dd,.n2 .move,.n2 .sumc,.n2 .ndraft2,.n2 .bub{overflow-wrap:anywhere;word-break:break-word;min-width:0}.n2 .tiles2 a,.n2 .hcpills a{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .n2 .hcpills{display:flex;flex-wrap:wrap;gap:6px}.n2 .hcpills a{display:inline-flex;align-items:center;gap:5px;text-decoration:none;font-size:12.5px;font-weight:800;border-radius:999px;padding:5px 11px;color:#fff;background:#1f6feb;border:1px solid #1f6feb}.n2 .hcpills a:hover{filter:brightness(1.1)}
 .n2 .wait{font-size:12.5px;font-weight:700;color:var(--accent);margin:0 0 10px}
 .n2 details.sx{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}
