@@ -520,6 +520,7 @@ var nlBriefD=null, nlOpen=null, nlKind=null;
 .nreply{display:flex;gap:8px;margin-top:12px;align-items:flex-end}.nreply textarea{flex:1;min-height:38px;resize:vertical;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--ink);font:inherit;font-size:14px;box-sizing:border-box}
 .nreply[hidden]{display:none}
 .nacts{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.n2row{cursor:pointer}.n2row:hover{border-color:var(--accent)}
 .nrow{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:var(--surface)}.nrow b{display:block;font-size:14px;color:var(--ink)}.nrow small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .nrow .nacts{margin-top:8px}.nrow .nreply{margin-top:8px}
 
@@ -589,8 +590,8 @@ var nlBriefRows=[];
 function nlTileSheet(key){const {T}=nlTiles();const t=T.find(x=>x.k===key);if(!t)return null;
  const head=(sub)=>`<div class="nhandle"></div><span class="nx" data-nlclose>✕</span><h2>${esc(t.l)}</h2><small class="nmut">${esc(sub)}</small>`;
  const rep=(id,i)=>`<div class="nreply" id="nrb-${i}" hidden><textarea id="${id}" rows="1" placeholder="Reply to Claude…"></textarea>`;
- if(t.cards){const L=t.cards;return head(t.sub?t.sub:L.length?L.length+(t.k==="needs"?" need you now, from any lane":t.k==="co"?" open close-outs":" waiting on someone else"):t.p)+L.map((c,i)=>{const [st,sc]=nlStatus(c);return `<div class="nrow"><b>${esc(c.title)}</b><small>${esc(c.summary||c.nextStep||"")}</small><div class="nacts"><button class="nbtn sm" data-nlrep="${i}">Reply</button><button class="nbtn ghost sm" data-nlopen="${esc(c.id)}">Open card</button><span class="nbg" style="--c:${sc}">${esc(st)}</span></div>${rep("r-"+c.id,i)}<button class="nbtn sm" data-reply="${esc(c.id)}">Send</button></div></div>`}).join("")}
- if(t.log){const seen=new Set(),L=t.log.filter(x=>!seen.has(x.c.id)&&seen.add(x.c.id));return head(t.log.length?t.p:"Nothing in the last 24 hours")+L.map(({c,m},i)=>`<div class="nrow"><b>${esc(c.title)}</b><small>${esc(m.text)}</small><small class="nmut">${esc(fmtTime(m.at))}</small><div class="nacts"><button class="nbtn sm" data-nlrep="${i}">Reply</button><button class="nbtn ghost sm" data-nlopen="${esc(c.id)}">Open card</button></div>${rep("r-"+c.id,i)}<button class="nbtn sm" data-reply="${esc(c.id)}">Send</button></div></div>`).join("")}
+ if(t.cards){const L=t.cards;return head(t.sub?t.sub:L.length?L.length+(t.k==="needs"?" need you now, from any lane":t.k==="co"?" open close-outs":" waiting on someone else"):t.p)+L.map((c,i)=>{const [st,sc]=nlStatus(c);return `<div class="nrow${NL2?" n2row":""}"${NL2?` data-nlopen="${esc(c.id)}"`:""}><b>${esc(c.title)}</b><small>${esc(c.summary||c.nextStep||"")}</small><div class="nacts"><button class="nbtn sm" data-nlrep="${i}">Reply</button>${NL2?"":`<button class="nbtn ghost sm" data-nlopen="${esc(c.id)}">Open card</button>`}<span class="nbg" style="--c:${sc}">${esc(st)}</span></div>${rep("r-"+c.id,i)}<button class="nbtn sm" data-reply="${esc(c.id)}">Send</button></div></div>`}).join("")}
+ if(t.log){const seen=new Set(),L=t.log.filter(x=>!seen.has(x.c.id)&&seen.add(x.c.id));return head(t.log.length?t.p:"Nothing in the last 24 hours")+L.map(({c,m},i)=>`<div class="nrow${NL2?" n2row":""}"${NL2?` data-nlopen="${esc(c.id)}"`:""}><b>${esc(c.title)}</b><small>${esc(m.text)}</small><small class="nmut">${esc(fmtTime(m.at))}</small><div class="nacts"><button class="nbtn sm" data-nlrep="${i}">Reply</button>${NL2?"":`<button class="nbtn ghost sm" data-nlopen="${esc(c.id)}">Open card</button>`}</div>${rep("r-"+c.id,i)}<button class="nbtn sm" data-reply="${esc(c.id)}">Send</button></div></div>`).join("")}
  if(t.brief){const L=t.brief.items.flatMap(it=>it.b.length?it.b:[it.lead]);nlBriefRows=L;return head(t.p||"")+L.map((z,i)=>`<div class="nrow"><b>${esc(z)}</b><div class="nacts"><button class="nbtn sm" data-nlrep="${i}">Reply</button></div>${rep("nlbr-"+i,i)}<button class="nbtn sm" data-nlbrief="${i}">Send</button></div></div>`).join("")}
  return head(t.p)+`<div class="nrow"><small>${t.k==="cb"?"Missed calls, voicemails and texts show here once the morning brief writes them.":t.k==="co"?"Finished jobs still needing photos, equipment, invoice or rebate show here once the morning brief writes them.":t.k==="wk"?"Who Calvin emailed, called or heard from, and anything in it that needs you, shows here once Claude writes it (from Calvin's Sent items, inbox and calls).":"Maintenance due, bookings and what Calvin is waiting on show here once the morning brief writes them."}</small></div>`}
 function nlStatus(c){const open=isOpen(c);if(c.priority==="urgent"&&open)return ["Urgent","var(--hot)"];if(c.needsClaude&&!c.approvedAt)return ["Claude","var(--accent)"];if(c.draftReady&&open&&!isSent(c))return ["Draft ready","var(--accent)"];if(isSent(c))return ["Sent","var(--ok)"];
@@ -602,7 +603,67 @@ function nlMini(c){const all=c.msgs||[];const lastC=[...all].reverse().find(m=>m
 function nlNameOf(c){if(c.customer&&String(c.customer).trim())return c.customer;const m=String(c.title||"").match(/^([^:]{2,60}):\s/);if(!m)return "";
  const t=m[1].replace(/^#?\d{3,5}(-\d+)?\s+/,"").replace(/\s+(est\.?\s*)?#\d[\d\-\/ ]*$/i,"").trim();
  return /^[A-Z][A-Za-z'.-]*( [A-Z(][A-Za-z'.()&-]*){0,3}$/.test(t)&&!/^(ORDER|Quote|Bring|Closeout|Estimate|Job|Pipeline|Warranty|Interac|Schedule|Update|Equipment)\b/i.test(t)?t:""}
-function nlCardSheet(c,ed){const [st,sc]=nlStatus(c);const all=c.msgs||[];
+/* v0.82 (Calvin 2026-11-29): CARD PANEL v2 on Calvin's own board - header with pills, 'Your move' banner, summary card, link tiles,
+   conversation as chat bubbles (long messages split into short lines/bullets, older ones folded), fold-away Details / Draft / Actions.
+   Same data-* hooks as the old panel, so every button works the same. Jacob's board keeps the old panel until he wants it. */
+var NL2=!!opts.changesLane;var nlSec=new Set(["convo"]);
+const NL2CSS=`.n2 .n2h{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;margin:4px 0 12px}
+.n2 .n2h h2{margin:0 26px 8px 0;font-size:19px;line-height:1.25}.n2 .n2p{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.n2 .pill{font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--sunk);color:var(--ink)}.n2 .pill.nm{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}.n2 .pill.ag{color:var(--muted);background:none;padding-left:2px}
+.n2 .move{border-radius:12px;padding:10px 12px;margin:0 0 12px;background:color-mix(in srgb,#F08010 13%,var(--surface));border:1px solid color-mix(in srgb,#F08010 45%,transparent);font-size:14px;line-height:1.4}
+.n2 .move b{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#c76500;margin-bottom:2px}
+.n2 .due{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}.n2 .due span{font-size:12px;font-weight:700;border-radius:8px;padding:4px 9px;background:color-mix(in srgb,#d92d20 10%,transparent);color:#d92d20}
+.n2 .sumc{border-radius:12px;padding:10px 12px;margin:0 0 12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-left:4px solid var(--accent);font-size:14px;line-height:1.45}
+.n2 .sumc>b{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+.n2 .tiles2{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 12px}.n2 .tiles2 a{display:block;text-align:center;text-decoration:none;font-weight:700;font-size:13px;color:var(--accent);background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:12px;padding:10px 6px}
+.n2 .wait{font-size:12.5px;font-weight:700;color:var(--accent);margin:0 0 10px}
+.n2 details.sx{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}
+.n2 details.sx>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font-weight:800;font-size:14px}.n2 details.sx>summary::-webkit-details-marker{display:none}
+.n2 .sx .sb2{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted)}.n2 .sx .cv{color:var(--muted);transition:transform .15s}.n2 details.sx[open]>summary .cv{transform:rotate(90deg)}.n2 details.sx[open]>summary{border-bottom:1px solid var(--line)}
+.n2 .sxb{padding:10px 12px 12px}
+.n2 .bub{max-width:88%;border-radius:14px;padding:8px 11px;margin:8px 0;font-size:13.5px;line-height:1.42;overflow-wrap:anywhere}
+.n2 .bub.cl{background:color-mix(in srgb,var(--accent) 9%,var(--sunk));border-bottom-left-radius:4px}
+.n2 .bub.me{margin-left:auto;background:color-mix(in srgb,#F08010 14%,var(--surface));border:1px solid color-mix(in srgb,#F08010 30%,transparent);border-bottom-right-radius:4px}
+.n2 .bub small{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:3px}.n2 .bub p{margin:0 0 5px}.n2 .bub p:last-child{margin:0}.n2 .bub ul{margin:2px 0 4px;padding-left:17px}.n2 .bub li{margin:2px 0}
+.n2 details.older>summary{font-size:12.5px;font-weight:700;color:var(--accent);cursor:pointer;list-style:none;padding:2px 0}.n2 details.older>summary::-webkit-details-marker{display:none}
+.n2 .nreply{margin-top:8px}.n2 .ndl{margin:0}.n2 .acts2 h5{margin:2px 0 6px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}.n2 .acts2 .nacts{margin-top:12px}
+.n2 .ndraft2{white-space:pre-wrap;font-size:13px;line-height:1.45;background:var(--sunk);border-radius:10px;padding:10px}`;
+const mf=t=>{const out=[];String(t||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(l=>{
+  if(/^[-•*]\s+/.test(l)){out.push({li:l.replace(/^[-•*]\s+/,"")});return}
+  const parts=l.length>180?l.replace(/([.!?;])\s+(?=[A-Z0-9#"(])/g,"$1\u0001").split("\u0001").map(x=>x.trim()).filter(Boolean):[l];
+  if(parts.length>=3)parts.forEach(p=>out.push({li:p}));else out.push({p:l});});
+  const lab=x=>{const e=esc(x);const m=e.match(/^([A-Z][^:]{1,28}):\s/);return m?`<b>${m[1]}:</b> `+e.slice(m[0].length):e};
+  let h="",inl=false;out.forEach(o=>{if(o.li!=null){if(!inl){h+="<ul>";inl=true}h+=`<li>${lab(o.li)}</li>`}else{if(inl){h+="</ul>";inl=false}h+=`<p>${lab(o.p)}</p>`}});if(inl)h+="</ul>";return h};
+function nlCardSheetV2(c,ed){
+ if(!R.getElementById("nl2css")){const st=document.createElement("style");st.id="nl2css";st.textContent=NL2CSS;R.appendChild(st)}
+ const [st,sc]=nlStatus(c);const all=c.msgs||[];if(ed)nlSec.add("det");
+ const row=(l,k,v,ph)=>`<dt>${l}</dt><dd>${ed?(k==="claudeNote"?`<textarea class="nin" id="nle-${k}" rows="3" placeholder="${ph}">${esc(v||"")}</textarea>`:`<input class="nin" id="nle-${k}" value="${esc(v||"")}" placeholder="${ph}">`):(v?esc(v):`<span class="nmut">–</span>`)}</dd>`;
+ const em=safeUrl(c.emailWebLink||c.emailLink||c.link,/^https:\/\/outlook\.(office365|office)\.com\//),est=safeUrl(c.estimateLink,/^https:\/\/pro\.housecallpro\.com\//);
+ const links=[];if(draftUrl(c)&&isOpen(c)&&!isSent(c))links.push(`<a href="${esc(draftUrl(c))}" target="_blank" rel="noopener" data-opendraft="${esc(c.id)}">✉️ Open draft</a>`);if(em&&isOpen(c))links.push(`<a href="${esc(em)}" target="_blank" rel="noopener">📨 The email</a>`);if(est&&isOpen(c))links.push(`<a href="${esc(est)}" target="_blank" rel="noopener">🏠 Housecall Pro</a>`);
+ if(c.orderLink&&/^https:\/\/(www\.)?(sheret\.com|master\.ca|rsl\.ca|senville\.ca)\//.test(c.orderLink)&&isOpen(c))links.push(`<a href="${esc(c.orderLink)}" target="_blank" rel="noopener">🛒 Cart</a>`);
+ const nm=nlNameOf(c),cr=c.created||c.updated,ago=cr?Math.floor((Date.now()-Date.parse(cr))/864e5):null;
+ const sec=(id,title,sub,body)=>`<details class="sx" data-nsec="${id}"${nlSec.has(id)?" open":""}><summary>${title}<span class="sb2">${sub}</span><span class="cv">›</span></summary><div class="sxb">${body}</div></details>`;
+ const bub=m=>`<div class="bub ${m.from==="claude"?"cl":"me"}"><small>${m.from==="claude"?"Claude":(m.by?esc(m.by):"You")} · ${esc(fmtTime(m.at))}</small>${mf(m.text)}</div>`;
+ const recent=all.slice(-3),older=all.slice(0,-3),last=all[all.length-1];
+ const convo=(older.length?`<details class="older"><summary>Show ${older.length} earlier message${older.length>1?"s":""}</summary>${older.map(bub).join("")}</details>`:"")+(recent.length?recent.map(bub).join(""):`<div class="nmut" style="font-size:13px">No messages yet.</div>`)+`<div class="nreply"><textarea id="r-${esc(c.id)}" rows="1" placeholder="Reply to Claude…"></textarea><button class="nbtn" data-reply="${esc(c.id)}">Send</button></div>`;
+ const det=`<div class="ndetail ${ed?"editing":""}"><dl class="ndl">${row("Name","customer",ed?c.customer:nm,"Who the card is about")}${row("Job #","job",c.job,"e.g. 2503")}<dt>Created</dt><dd>${esc(fmtTime(cr))}${c.source?` · ${esc(c.source==="calvin"?"added by you":"by Claude")}`:""}</dd>${row("Note for Claude","claudeNote",c.claudeNote,"Anything Claude should know – prefers texts, quote was verbal, call before 10…")}</dl>
+  ${ed?`<div class="nsave"><button class="nbtn" data-nlsave="${esc(c.id)}">Save</button><button class="nbtn ghost" data-nlcancel>Cancel</button><small id="nlmsg">Claude reads this on its next check</small></div>`:isOpen(c)?`<button class="nbtn ghost sm" data-nledit style="margin-top:8px">Edit details</button>`:""}</div>`;
+ const acts=`<div class="acts2"><h5>Move to</h5><div class="nlanes">${LANES.map(([k,l])=>`<button class="${(c.column||"todo")===k?"on":""}" data-nlmove="${esc(c.id)}" data-lane2="${k}">${l}</button>`).join("")}</div>
+  ${isOpen(c)?`<div class="nacts">${GIVE.length&&!c.givenTo?GIVE.map(p=>`<button class="nbtn ghost" data-give="${esc(c.id)}" data-to="${esc(p.id)}">Give to ${esc(p.first)}</button>`).join(""):""}${c.givenTo?`<small class="nmut">Given to ${esc(c.givenTo)}${c.givenAt?" "+esc(fmtTime(c.givenAt)):""}</small>`:""}<button class="nbtn ghost" data-nlarch="${esc(c.id)}">Archive</button></div>`:""}</div>`;
+ return `<div class="n2"><div class="nhandle"></div><span class="nx" data-nlclose>✕</span>
+ <div class="n2h"><h2>${esc(c.title)}</h2><div class="n2p"><span class="nbg" style="--c:${sc}">${esc(st)}</span>${nm?`<span class="pill nm">${esc(nm)}</span>`:""}${c.job?`<span class="pill">${esc(c.job)}</span>`:""}${ago!=null?`<span class="pill ag">${ago?ago+" d ago":"today"}</span>`:""}</div></div>
+ ${c.fromOwner&&c.handoffNote?`<div class="move"><b>From ${esc(String(c.fromOwner).split(/\s+/)[0])}</b>${esc(c.handoffNote)}</div>`:""}
+ ${c.nextStep?`<div class="move"><b>Your move</b>${esc(c.nextStep)}</div>`:""}
+ ${c.dueOn||c.remindOn?`<div class="due">${c.dueOn?`<span>Due ${esc(c.dueOn)}</span>`:""}${c.remindOn?`<span>Reminder ${esc(c.remindOn)}</span>`:""}</div>`:""}
+ ${c.summary||c.detail?`<div class="sumc"><b>Summary</b>${mf(c.summary||c.detail)}</div>`:""}
+ ${links.length?`<div class="tiles2">${links.join("")}</div>`:""}
+ ${c.needsClaude&&!c.approvedAt?`<div class="wait">⏳ Waiting for Claude's next check</div>`:""}
+ ${c.draftPreview&&isOpen(c)&&!isSent(c)?sec("draft","✉️ Draft"+(c.draftSubject?": "+esc(c.draftSubject).slice(0,40):""),"read it",`<div class="ndraft2">${esc(c.draftPreview)}</div>`):""}
+ ${sec("convo","💬 Conversation",all.length?`${all.length} · last ${last.from==="claude"?"Claude":"you"} ${esc(fmtTime(last.at))}`:"none yet",convo)}
+ ${sec("det","📋 Details",esc(nm||c.job||""),det)}
+ ${sec("act","⚙️ Actions","move · give · archive",acts)}</div>`}
+R.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.nsec){if(d.open)nlSec.add(d.dataset.nsec);else nlSec.delete(d.dataset.nsec)}},true);
+function nlCardSheet(c,ed){if(NL2)return nlCardSheetV2(c,ed);const [st,sc]=nlStatus(c);const all=c.msgs||[];
  const row=(l,k,v,ph)=>`<dt>${l}</dt><dd>${ed?(k==="claudeNote"?`<textarea class="nin" id="nle-${k}" rows="3" placeholder="${ph}">${esc(v||"")}</textarea>`:`<input class="nin" id="nle-${k}" value="${esc(v||"")}" placeholder="${ph}">`):(v?esc(v):(k==="claudeNote"||k==="customer"?`<span class="nmut">–</span>`:`<span class="nneed">Missing – Claude needs this</span>`))}</dd>`;
  const em=safeUrl(c.emailWebLink||c.emailLink||c.link,/^https:\/\/outlook\.(office365|office)\.com\//),est=safeUrl(c.estimateLink,/^https:\/\/pro\.housecallpro\.com\//);
  const links=[];if(draftUrl(c)&&isOpen(c)&&!isSent(c))links.push(`<a class="nhcp" href="${esc(draftUrl(c))}" target="_blank" rel="noopener" data-opendraft="${esc(c.id)}">Open in Drafts ↗</a>`);if(em&&isOpen(c))links.push(`<a class="nhcp" href="${esc(em)}" target="_blank" rel="noopener">Open the email ↗</a>`);if(est&&isOpen(c))links.push(`<a class="nhcp" href="${esc(est)}" target="_blank" rel="noopener">Open in HCP ↗</a>`);
