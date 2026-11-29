@@ -1,4 +1,5 @@
 // v0.77 2026-11-27 (Jacob): Jacob's Today tiles - Needs you = urgent cards from ANY lane (priority urgent, needsYou flag set by Claude, or a card Calvin gave Jacob that he hasn't started); 'This week' replaced by 'Calvin's correspondence' (brief section). Calvin's tiles unchanged.
+// v0.83 2026-11-29 (Calvin): card Details gets Housecall Pro pills (nlHcpLinks).
 // v0.73 2026-11-27 (Calvin): Board schedule keeps the last Housecall Pro copy (no 6 h cut-off / brief fallback while the copy covers today); header shows "from HCP as of <time>".
 // v0.47 2026-11-24 (Jacob): phone lane buttons like the mockup (separate, 10px corners, lane colour tint, selected = filled).
 // v0.46 2026-11-24 (Jacob): New layout cards + panels follow the mockup exactly: small cards (title, 2-line summary, one status badge, + add job #), card panel (Details/Edit, links, Move to pills, Conversation bubbles, Reply, Give, Archive), tile lists as rows each with Reply (brief lines -> new To Do card for Claude).
@@ -408,7 +409,8 @@ else{
   offs.push(db.doc("board/today").onSnapshot(s=>renderBrief(s.exists?s.data():null),()=>{}));
   offs.push(db.doc("board/pipelines").onSnapshot(s=>{nlPipesD=s.exists?s.data():null;if(nlBriefD||nlPipesD)nlBrief()},()=>{}));
   offs.push(db.doc("board/schedule").onSnapshot(s=>{nlSchedD=s.exists?s.data():null;if(NL())nlSchedRender()},()=>{}));   /* v0.62: HCP calendar (jobs, estimates, events) hourly */
-  offs.push(db.doc("board/hcp_rooms").onSnapshot(s=>{nlRoomsD=s.exists?s.data():null},()=>{}));
+  offs.push(db.doc("board/hcp_index").onSnapshot(s=>{nlHcpIxD=s.exists?s.data():null},()=>{}));
+   offs.push(db.doc("board/hcp_rooms").onSnapshot(s=>{nlRoomsD=s.exists?s.data():null},()=>{}));
   offs.push(db.collection("cards").onSnapshot(snap=>{
     cards=snap.docs.map(d=>({id:d.id,...d.data()}));
     if(focusId){const fc=cards.find(c=>c.id===focusId);if(fc&&LANES.some(l=>l[0]===(fc.column||"todo")))active=fc.column||"todo";}
@@ -616,6 +618,7 @@ const NL2CSS=`.n2 .n2h{background:var(--surface);border:1px solid var(--line);bo
 .n2 .sumc{border-radius:12px;padding:10px 12px;margin:0 0 12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-left:4px solid var(--accent);font-size:14px;line-height:1.45}
 .n2 .sumc>b{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
 .n2 .tiles2{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 12px}.n2 .tiles2 a{display:block;text-align:center;text-decoration:none;font-weight:700;font-size:13px;color:var(--accent);background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:12px;padding:10px 6px}
+.n2 .hcpills{display:flex;flex-wrap:wrap;gap:6px}.n2 .hcpills a{display:inline-flex;align-items:center;gap:5px;text-decoration:none;font-size:12.5px;font-weight:800;border-radius:999px;padding:5px 11px;color:#fff;background:#1f6feb;border:1px solid #1f6feb}.n2 .hcpills a:hover{filter:brightness(1.1)}
 .n2 .wait{font-size:12.5px;font-weight:700;color:var(--accent);margin:0 0 10px}
 .n2 details.sx{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}
 .n2 details.sx>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font-weight:800;font-size:14px}.n2 details.sx>summary::-webkit-details-marker{display:none}
@@ -634,19 +637,39 @@ const mf=t=>{const out=[];String(t||"").split(/\n+/).map(x=>x.trim()).filter(Boo
   if(parts.length>=3)parts.forEach(p=>out.push({li:p}));else out.push({p:l});});
   const lab=x=>{const e=esc(x);const m=e.match(/^([A-Z][^:]{1,28}):\s/);return m?`<b>${m[1]}:</b> `+e.slice(m[0].length):e};
   let h="",inl=false;out.forEach(o=>{if(o.li!=null){if(!inl){h+="<ul>";inl=true}h+=`<li>${lab(o.li)}</li>`}else{if(inl){h+="</ul>";inl=false}h+=`<p>${lab(o.p)}</p>`}});if(inl)h+="</ul>";return h};
+/* v0.83 (Calvin 2026-11-29): Housecall Pro pills in card Details - straight to that estimate or job.
+   Sources: card hcpLinks [{label,url}] (written by Claude), estimateLink, else matched live from the card's number against
+   board/pipelines (hourly HCP+GHL sync) and board/schedule; with no Estimate/Job word, the card Name picks the match. */
+function nlHcpIdx(){const m={},H="https://pro.housecallpro.com/app/",add=(k,n,u,nm)=>{n=String(n||"").replace(/^#/,"").trim();u=safeUrl(u,/^https:\/\/pro\.housecallpro\.com\/app\/(estimates|jobs)\/(est|job)_[0-9a-f]+$/);if(!/^\d{3,5}(-\d+)?$/.test(n)||!u)return;const b=k+n.split("-")[0];m[b]=m[b]||[];if(!m[b].some(x=>x.u===u))m[b].push({u,n,nm:String(nm||"").toLowerCase()})};
+ const X=(nlHcpIxD||{});["E","J"].forEach(k=>Object.entries(X[k]||{}).forEach(([n,v])=>(Array.isArray(v)?v:[v]).forEach(x=>x&&add(k,x.n||n,(k==="E"?H+"estimates/":H+"jobs/")+x.id,x.nm))));
+ ((nlPipesD||{}).pipelines||[]).forEach(p=>(p.stages||[]).forEach(s=>(s.items||[]).forEach(i=>{const mm=String(i.number||"").match(/(Estimate|Job)\s*#\s*([\d-]+)/i);if(mm)add(mm[1][0].toUpperCase(),mm[2],i.hcp,String(i.name||"").split(" - ")[0])})));
+ ((nlSchedD||{}).items||[]).forEach(x=>{if(/^job_[0-9a-f]+$/.test(x.ref||""))add("J",x.num,H+"jobs/"+x.ref,x.contact);else if(/^est_[0-9a-f]+$/.test(x.ref||""))add("E",x.num,H+"estimates/"+x.ref,x.contact)});
+ m.maxE=Math.max(0,...Object.keys(m).filter(k=>k[0]==="E").map(k=>+k.slice(1)));return m}
+const NLHSTOP=new Set("estimate est job new lead the and for heat pump install review quote follow maintenance repair with from comox courtenay rebate invoice".split(" "));
+function nlHcpLinks(c){const out=[],seen=new Set(),push=(l,u)=>{u=safeUrl(u,/^https:\/\/pro\.housecallpro\.com\//);if(u&&!seen.has(u)){seen.add(u);out.push({l,u})}};
+ (Array.isArray(c.hcpLinks)?c.hcpLinks:[]).forEach(x=>x&&push(String(x.label||"Housecall Pro"),x.url));
+ if(c.estimateLink)push((/\/jobs\//.test(c.estimateLink)?"Job":"Estimate")+((String(c.job||"").match(/\d{4}/)||[""])[0]?" #"+String(c.job).match(/\d{4}/)[0]:""),c.estimateLink);
+ if(out.length||Array.isArray(c.hcpLinks))return out;
+ const src=/\d{4}/.test(c.job||"")?String(c.job):String(c.title||""),words=[c.customer,c.title,c.job].join(" ").toLowerCase().split(/[^a-z']+/).filter(w=>w.length>2&&!NLHSTOP.has(w)),I=nlHcpIdx();
+ for(const m of src.matchAll(/(Estimate|Est\.?|Job|Invoice|I)?\s*#?\s*\b(2\d{3})\b/gi)){const kd=(m[1]||"").toLowerCase(),ks=kd.startsWith("est")?["E"]:kd?["J"]:["E","J"];
+  let cand=[];ks.forEach(k=>(I[k+m[2]]||[]).forEach(x=>cand.push({...x,k,nm:x.nm+(x.n.startsWith("2456")?" sercon":"")})));
+  const hit=cand.filter(x=>words.some(w=>x.nm.includes(w)));
+  if((!kd&&+m[2]<=I.maxE)||(kd&&c.customer))cand=hit;else if(hit.length)cand=hit;
+  ["E","J"].forEach(k=>{const cs=cand.filter(x=>x.k===k);const x=cs.find(y=>y.n===m[2])||cs[0];if(x)push((k==="E"?"Estimate #":"Job #")+x.n,x.u)})}
+ return out}
 function nlCardSheetV2(c,ed){
  if(!R.getElementById("nl2css")){const st=document.createElement("style");st.id="nl2css";st.textContent=NL2CSS;R.appendChild(st)}
  const [st,sc]=nlStatus(c);const all=c.msgs||[];if(ed)nlSec.add("det");
  const row=(l,k,v,ph)=>`<dt>${l}</dt><dd>${ed?(k==="claudeNote"?`<textarea class="nin" id="nle-${k}" rows="3" placeholder="${ph}">${esc(v||"")}</textarea>`:`<input class="nin" id="nle-${k}" value="${esc(v||"")}" placeholder="${ph}">`):(v?esc(v):`<span class="nmut">–</span>`)}</dd>`;
  const em=safeUrl(c.emailWebLink||c.emailLink||c.link,/^https:\/\/outlook\.(office365|office)\.com\//),est=safeUrl(c.estimateLink,/^https:\/\/pro\.housecallpro\.com\//);
- const links=[];if(draftUrl(c)&&isOpen(c)&&!isSent(c))links.push(`<a href="${esc(draftUrl(c))}" target="_blank" rel="noopener" data-opendraft="${esc(c.id)}">✉️ Open draft</a>`);if(em&&isOpen(c))links.push(`<a href="${esc(em)}" target="_blank" rel="noopener">📨 The email</a>`);if(est&&isOpen(c))links.push(`<a href="${esc(est)}" target="_blank" rel="noopener">🏠 Housecall Pro</a>`);
+ const links=[];if(draftUrl(c)&&isOpen(c)&&!isSent(c))links.push(`<a href="${esc(draftUrl(c))}" target="_blank" rel="noopener" data-opendraft="${esc(c.id)}">✉️ Open draft</a>`);if(em&&isOpen(c))links.push(`<a href="${esc(em)}" target="_blank" rel="noopener">📨 The email</a>`);const hl=nlHcpLinks(c);if(hl.length&&isOpen(c))links.push(`<a href="${esc(hl[0].u)}" target="_blank" rel="noopener">🏠 Housecall Pro</a>`);
  if(c.orderLink&&/^https:\/\/(www\.)?(sheret\.com|master\.ca|rsl\.ca|senville\.ca)\//.test(c.orderLink)&&isOpen(c))links.push(`<a href="${esc(c.orderLink)}" target="_blank" rel="noopener">🛒 Cart</a>`);
  const nm=nlNameOf(c),cr=c.created||c.updated,ago=cr?Math.floor((Date.now()-Date.parse(cr))/864e5):null;
  const sec=(id,title,sub,body)=>`<details class="sx" data-nsec="${id}"${nlSec.has(id)?" open":""}><summary>${title}<span class="sb2">${sub}</span><span class="cv">›</span></summary><div class="sxb">${body}</div></details>`;
  const bub=m=>`<div class="bub ${m.from==="claude"?"cl":"me"}"><small>${m.from==="claude"?"Claude":(m.by?esc(m.by):"You")} · ${esc(fmtTime(m.at))}</small>${mf(m.text)}</div>`;
  const recent=all.slice(-3),older=all.slice(0,-3),last=all[all.length-1];
  const convo=(older.length?`<details class="older"><summary>Show ${older.length} earlier message${older.length>1?"s":""}</summary>${older.map(bub).join("")}</details>`:"")+(recent.length?recent.map(bub).join(""):`<div class="nmut" style="font-size:13px">No messages yet.</div>`)+`<div class="nreply"><textarea id="r-${esc(c.id)}" rows="1" placeholder="Reply to Claude…"></textarea><button class="nbtn" data-reply="${esc(c.id)}">Send</button></div>`;
- const det=`<div class="ndetail ${ed?"editing":""}"><dl class="ndl">${row("Name","customer",ed?c.customer:nm,"Who the card is about")}${row("Job #","job",c.job,"e.g. 2503")}<dt>Created</dt><dd>${esc(fmtTime(cr))}${c.source?` · ${esc(c.source==="calvin"?"added by you":"by Claude")}`:""}</dd>${row("Note for Claude","claudeNote",c.claudeNote,"Anything Claude should know – prefers texts, quote was verbal, call before 10…")}</dl>
+ const det=`<div class="ndetail ${ed?"editing":""}"><dl class="ndl">${row("Name","customer",ed?c.customer:nm,"Who the card is about")}${row("Job #","job",c.job,"e.g. 2503")}${ed?"":`<dt>Housecall Pro</dt><dd>${hl.length?`<div class="hcpills">${hl.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">🏠 ${esc(x.l)} ↗</a>`).join("")}</div>`:`<span class="nmut">–</span>`}</dd>`}<dt>Created</dt><dd>${esc(fmtTime(cr))}${c.source?` · ${esc(c.source==="calvin"?"added by you":"by Claude")}`:""}</dd>${row("Note for Claude","claudeNote",c.claudeNote,"Anything Claude should know – prefers texts, quote was verbal, call before 10…")}</dl>
   ${ed?`<div class="nsave"><button class="nbtn" data-nlsave="${esc(c.id)}">Save</button><button class="nbtn ghost" data-nlcancel>Cancel</button><small id="nlmsg">Claude reads this on its next check</small></div>`:isOpen(c)?`<button class="nbtn ghost sm" data-nledit style="margin-top:8px">Edit details</button>`:""}</div>`;
  const acts=`<div class="acts2"><h5>Move to</h5><div class="nlanes">${LANES.map(([k,l])=>`<button class="${(c.column||"todo")===k?"on":""}" data-nlmove="${esc(c.id)}" data-lane2="${k}">${l}</button>`).join("")}</div>
   ${isOpen(c)?`<div class="nacts">${GIVE.length&&!c.givenTo?GIVE.map(p=>`<button class="nbtn ghost" data-give="${esc(c.id)}" data-to="${esc(p.id)}">Give to ${esc(p.first)}</button>`).join(""):""}${c.givenTo?`<small class="nmut">Given to ${esc(c.givenTo)}${c.givenAt?" "+esc(fmtTime(c.givenAt)):""}</small>`:""}<button class="nbtn ghost" data-nlarch="${esc(c.id)}">Archive</button></div>`:""}</div>`;
@@ -746,7 +769,7 @@ R.addEventListener("click",async e=>{if(!NL())return;
 </style><section class="panel" id="nlSched" style="--pc:var(--accent)"></section>`;
 const pb=R.getElementById("pane-board"),tp=pb&&pb.querySelector(".top");if(pb&&tp)pb.insertBefore(nlT2.content,tp);
 const tabs=R.getElementById("tabs"),lanes=R.getElementById("lanes");if(tabs&&lanes){const w=document.createElement("div");w.id="nlCards";w.innerHTML=`<div class="nlcards-h"><h2>My cards</h2><span class="hint" id="nlOpenN"></span><button class="nlb pri" data-nlnew>+ New card</button></div>`;tabs.parentNode.insertBefore(w,tabs);w.appendChild(tabs);w.appendChild(lanes);}}
-var nlDay=0,nlSchedD=null,nlRoomsD=null;
+var nlDay=0,nlSchedD=null,nlRoomsD=null,nlHcpIxD=null;
 /* v0.62 (Calvin 2026-11-26): Schedule from Housecall Pro's own calendar (board/schedule, written hourly by the Board Check feed) - jobs, estimates AND events;
    tap one for a side panel with customer, address, phone, notes and Housecall Pro links. Falls back to the brief text when the feed is older than 6 h. */
 function nlPtDay(t){return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Vancouver",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t))}
