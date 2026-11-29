@@ -112,8 +112,11 @@ function renderLanes(){
   putUI(ui);
   if(nlKind)nlSheet();
   if(NL()&&typeof nlBrief==="function")try{nlBrief()}catch(_){}
-  if(focusId){const el=R.getElementById(focusId);if(el){el.scrollIntoView({block:"center"});focusId="";}}
+  /* v0.81 (Calvin 2026-11-29): a link or phone notification to #/board?card=<id> opens that card (New layout: its panel; Classic: scroll + flash) */
+  if(focusId){const fc=cards.find(c=>c.id===focusId);if(NL()&&fc){nlKind="card";nlOpen=focusId;focusId="";nlSheet();}else{const el=R.getElementById(focusId);if(el){el.scrollIntoView({block:"center"});focusId="";}}}
 }
+const onFocusHash=()=>{const m=location.hash.match(/^#\/board\?(?:.*&)?card=([^&]+)/);if(!m)return;const id=decodeURIComponent(m[1]);if(!id)return;focusId=id;try{renderLanes()}catch(_){}};
+window.addEventListener("hashchange",onFocusHash);offs.push(()=>window.removeEventListener("hashchange",onFocusHash));
 let colState={talk:true};
 try{const v=JSON.parse(localStorage.getItem("hb-collapsed")||"null");if(v&&typeof v==="object")colState=v}catch(e){}
 function isCol(k){return !!colState[k]}
