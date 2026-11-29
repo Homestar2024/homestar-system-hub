@@ -63,7 +63,7 @@ const GATE = (() => { const q = new URLSearchParams(location.search); const th =
 const CLOCK_OFF = await (async () => { try { const t0 = Date.now(); const r = await fetch('favicon-64.png?clk=' + t0, { method: 'HEAD', cache: 'no-store' }); const t1 = Date.now(); const d = Date.parse(r.headers.get('date') || ''); if (!d) return 0; const off = d + (+r.headers.get('age') || 0) * 1000 + 500 - (t0 + t1) / 2; return Math.abs(off) > 90000 ? Math.round(off) : 0; } catch (e) { return 0; } })();
 if (CLOCK_OFF) { const _now = Date.now.bind(Date); Date.now = () => _now() + CLOCK_OFF; window.__clockOff = CLOCK_OFF; }
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
-import('./push.js?v=1').then(m => m.initPush(sb)).catch(() => {});   // v0.78 (Calvin 2026-11-29): HQ's own phone notifications (sw.js + Edge Function push)
+import('./push.js?v=2').then(m => m.initPush(sb)).catch(() => {});   // v0.78 (Calvin 2026-11-29): HQ's own phone notifications (sw.js + Edge Function push)
 const LIBS = { system: 'Systems', policy: 'Policies', training: 'Training' };
 const STATES = { draft: 'Draft', review: 'In review', live: 'Live', retired: 'Retired' };
 
