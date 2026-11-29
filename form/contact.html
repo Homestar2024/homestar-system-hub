@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contact Homestar HVAC Solutions</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Homestar HQ website contact form (Calvin 2026-11-29, GHL -> HQ build Phase 1). Embed with an iframe; posts to the lead-intake Edge Function. */
+:root{--blue:#174fd0;--orange:#f88312;--ink:#141c2b;--muted:#56637a;--line:#c8d1e2;--bg:#ffffff;--err:#bf3b28}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif}
+form,.done{max-width:640px;margin:0 auto;padding:16px}
+.grid{display:grid;gap:12px;grid-template-columns:1fr 1fr}.full{grid-column:1/-1}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 4px}label .req{color:var(--orange)}
+input,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
+textarea{min-height:110px;resize:vertical}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:4px}.consent input{width:18px;height:18px;margin-top:2px;flex:0 0 auto}
+button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:8px;background:var(--blue);color:#fff;font:700 17px Barlow,system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+.msg{margin-top:10px;font-size:14px;color:var(--err);min-height:1em}
+.hp{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}
+.done{text-align:center;padding:40px 16px}.done h2{margin:0 0 6px;color:var(--blue);font-size:24px}.done p{margin:0;color:var(--muted)}
+</style></head><body>
+<form id="f" novalidate>
+ <div class="grid">
+  <div><label for="first">First name <span class="req">*</span></label><input id="first" name="first" autocomplete="given-name" required></div>
+  <div><label for="last">Last name</label><input id="last" name="last" autocomplete="family-name"></div>
+  <div><label for="phone">Phone <span class="req">*</span></label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div>
+  <div><label for="email">Email <span class="req">*</span></label><input id="email" name="email" type="email" autocomplete="email" required></div>
+  <div class="full"><label for="address">Service address</label><input id="address" name="address" autocomplete="street-address"></div>
+  <div><label for="city">City</label><input id="city" name="city" autocomplete="address-level2"></div>
+  <div><label for="postal">Postal code</label><input id="postal" name="postal" autocomplete="postal-code"></div>
+  <div class="full"><label for="message">How can we help?</label><textarea id="message" name="message"></textarea></div>
+  <div class="full consent"><input id="consent" name="consent" type="checkbox"><label for="consent" style="font-weight:400;font-size:13.5px;margin:0">I agree to receive text messages from Homestar HVAC Solutions about my request. Msg and data rates may apply. Reply STOP to opt out.</label></div>
+ </div>
+ <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+ <button id="go" type="submit">Send request</button>
+ <div class="msg" id="msg" role="alert"></div>
+</form>
+<div class="done" id="done" hidden><h2>Thanks! We got your request.</h2><p>We'll be in touch shortly. Need us now? Call <a href="tel:+17789099393">778-909-9393</a>.</p></div>
+<script>
+const API='https://ovkdrtxgemvnpflebrxh.supabase.co/functions/v1/lead-intake', T0=Date.now(), f=document.getElementById('f'), m=document.getElementById('msg'), go=document.getElementById('go');
+f.addEventListener('submit', async e => {
+  e.preventDefault(); m.textContent='';
+  const v = n => (f.elements[n].value || '').trim();
+  if (!v('first') || v('phone').replace(/\D/g,'').length < 10 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) { m.textContent='Please enter your first name, a 10-digit phone number and a valid email.'; return; }
+  go.disabled = true; go.textContent = 'Sending...';
+  let page = ''; try { page = document.referrer || window.top.location.href; } catch (_) {}
+  const body = { first:v('first'), last:v('last'), phone:v('phone'), email:v('email'), address:v('address'), city:v('city'), postal:v('postal'), message:v('message'), consent:f.elements.consent.checked, hp:v('website'), t:Date.now()-T0, page };
+  try {
+    const r = await fetch(API, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) { f.hidden = true; document.getElementById('done').hidden = false; try { parent.postMessage({ homestarLead:'sent' }, '*'); } catch (_) {} return; }
+    m.textContent = j.error || 'Something went wrong - please call 778-909-9393.';
+  } catch (_) { m.textContent = 'No connection - please try again or call 778-909-9393.'; }
+  go.disabled = false; go.textContent = 'Send request';
+});
+</script>
+</body></html>
