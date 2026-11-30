@@ -708,7 +708,13 @@ export function mountHvacMon(root, { sb }) {
       for (const oid of S.outOld.ids) for (const p of ser[oid] || []) if (p[0] < first && !have.has(p[0]) && p[1] != null && !isNaN(p[1])) { have.add(p[0]); add.push(p); }
       if (add.length) { fill = add.length * R.b / 3600; ser = { ...ser, [out.id]: [...add, ...main].sort((x, y) => x[0] - y[0]) }; }
     }
-    el.querySelector('.cb').innerHTML = renderBins(binData(ser, R.b, out), fill);
+    // v42 (Calvin 2026-11-30): sensor offline (maintenance, repairs, Wi-Fi) up to 8 h - log the missing hours on a straight line from the last reading before to the first reading after. Gaps over 8 h stay uncounted.
+    let gap = 0;
+    { const pts = (ser[out.id] || []).filter(p => p[1] != null && !isNaN(p[1])), add = [], step = R.b * 1000;
+      for (let i = 1; i < pts.length; i++) { const [t0, v0] = pts[i - 1], [t1, v1] = pts[i], n = Math.round((t1 - t0) / step) - 1;
+        if (n >= 1 && t1 - t0 <= 8 * 36e5 + step) for (let j = 1; j <= n; j++) { const t = t0 + j * step; add.push([t, v0 + (v1 - v0) * (t - t0) / (t1 - t0)]); } }
+      if (add.length) { gap = add.length * R.b / 3600; ser = { ...ser, [out.id]: [...pts, ...add].sort((x, y) => x[0] - y[0]) }; } }
+    el.querySelector('.cb').innerHTML = renderBins(binData(ser, R.b, out), fill, gap);
   }
   function binData(ser, b, out) {
     const hb = b / 3600, wm = S.all.filter(s => s.unit === 'W').map(s => new Map(ser[s.id] || []));
@@ -731,7 +737,7 @@ export function mountHvacMon(root, { sb }) {
     const sys = S.systems.map(sy => ({ n: S.units.filter(u => u.system_id === sy.id && u.role === 'indoor').length, m: cu.filter(u => u.system_id === sy.id).length }));
     return { rows, warm, hasW: wm.length > 0, hasQ: cu.length > 0, hasAux: au.length > 0, partial: sys.some(x => x.m && x.m < x.n) };
   }
-  function renderBins(d, fill) {
+  function renderBins(d, fill, gap) {
     if (!d.rows.length) return `<div class="muted small">${d.warm ? `All ${d.warm.toFixed(1)} h in this range were at or above 18 °C - no heating bins yet.` : 'No outdoor readings in this range yet.'}</div>`;
     const hr = (h) => h >= 100 ? Math.round(h) + ' h' : h.toFixed(1) + ' h';
     const tot = d.rows.reduce((a, g) => ({ h: a.h + g.h, wh: a.wh + g.wh, q: a.q + g.q, qw: a.qw + g.qw, aux: a.aux + g.aux }), { h: 0, wh: 0, q: 0, qw: 0, aux: 0 });
@@ -742,7 +748,7 @@ export function mountHvacMon(root, { sb }) {
     const v4 = (g) => d.hasQ ? cop(g) : d.hasAux ? (g.aux ? g.aux.toFixed(1) : '–') : (g.wn ? (g.wh / g.wn / 1000).toFixed(2) : '–');
     const row = (g) => `<div class="bn${g.aux > g.h / 2 ? ' aux' : ''}"><span>${lab(g.k)}</span><span class="bar"><i style="width:${(100 * g.h / max).toFixed(1)}%"></i><b>${g.h ? hr(g.h) : '0'}</b></span><span>${g.wh ? (g.wh / 1000).toFixed(g.wh >= 10000 ? 0 : 1) : '–'}</span><span>${v4(g)}</span></div>`;
     const auxNote = d.hasQ && d.hasAux && tot.aux ? `<div class="small" style="margin-top:6px">Aux heat ran ${hr(tot.aux)} in total (red bars = aux on most of that band).</div>` : '';
-    return `<div class="muted small">Outdoor temperature in 1 °C bands, 18 °C down to the coldest reading. ${hr(d.warm)} at or above 18 °C not counted.${fill ? ` Includes ${hr(fill)} from the old outdoor probe, before the current sensor went in.` : ''} Recounted from the readings every time you open it.</div>
+    return `<div class="muted small">Outdoor temperature in 1 °C bands, 18 °C down to the coldest reading. ${hr(d.warm)} at or above 18 °C not counted.${fill ? ` Includes ${hr(fill)} from the old outdoor probe, before the current sensor went in.` : ''}${gap ? ` ${hr(gap)} filled in where the outdoor sensor was offline (up to 8 h, straight line between the readings before and after).` : ''} Recounted from the readings every time you open it.</div>
       <div class="bn h"><span>Outdoor</span><span>Hours</span><span>kWh</span><span>${c4}</span></div>
       ${d.rows.map(row).join('')}
       <div class="bn t"><span>Total</span><span>${hr(tot.h)}</span><span>${tot.wh ? (tot.wh / 1000).toFixed(tot.wh >= 10000 ? 0 : 1) : '–'}</span><span>${d.hasQ ? cop(tot) : d.hasAux ? (tot.aux ? tot.aux.toFixed(1) : '–') : (tot.h && tot.wh ? (tot.wh / tot.h / 1000).toFixed(2) : '–')}</span></div>
