@@ -3,7 +3,7 @@
 // v0.63 (Calvin 2026-11-27): Job cost calculator hidden for the owner (sees_all_boards); #/tools/jobcost shows the Tools home for him.
 // Home grid + Job cost calculator (NEW tool, New layout only) + Pricing (same price() and RATES as tools.js) + Timesheets
 // (timesheets.js with look:'new' - same logic, data and filing). HVAC Monitoring is NOT here: #/tools/hvac keeps the Classic page.
-import { price, RATES } from './tools.js?v=72';
+import { price, RATES } from './tools.js?v=75';
 
 const BASE = `
 :host{display:block}
@@ -239,6 +239,9 @@ export function mountToolsNew(host, db, extra) {
  const fld = (k, l, ph, id) => `<label class="fl">${l}<input inputmode="decimal" data-k="${k}"${id ? ` id="${id}"` : ''} value="${esc(PS[k])}" placeholder="${ph}"></label>`;
  function pDraw() { const d = PS.dept, svc = d === 'service', diag = svc && PS.kind === 'diag'; let n = 1; const st = (t, b) => `<div class="pstep"><div class="plbl"><span class="pn">${n++}</span>${t}</div>${b}</div>`;
   const pst = `<label class="sw"><input type="checkbox" data-pst ${PS.pst ? 'checked' : ''}> Add 7% PST to ${svc ? 'parts' : 'materials'} (not subs)</label>`;
+  const refStep = () => st('Refrigerant needed?', seg('ref', [['no', 'No'], ['yes', 'Yes']], PS.ref ? 'yes' : 'no') + (PS.ref ? `<div style="margin-top:8px">${seg('reftype', Object.entries(R.refrigerant).map(([k, g]) => [k, g.label]), PS.refType)}</div>
+     <div class="two" style="margin-top:8px">${fld('refQty', 'Amount added', PS.refUnit === 'oz' ? 'e.g. 12' : 'e.g. 1.5', 'refq')}<div style="align-self:end;margin-bottom:12px">${seg('refunit', [['lb', 'lb'], ['oz', 'oz']], PS.refUnit)}</div></div>
+     <small class="muted" id="refnote">${R.refrigerant[PS.refType].label}: ${money(R.refrigerant[PS.refType].price)}/lb, minimum ½ lb (8 oz).</small>` : ''));
   let h = st('Department', seg('dept', Object.entries(R.dept).filter(([k]) => k !== 'maint').map(([k, v]) => [k, v.label]), d) + (svc ? `<div style="margin-top:8px">${seg('kind', [['repair', 'Repair'], ['diag', 'Diagnostic']], PS.kind)}</div>` : ''));
   if (!diag) {
    h += st("Who's going", `<div class="seg pseg">${R.crew.map(c => `<button class="${PS.crew.includes(c.id) ? 'on' : ''}" data-crew="${c.id}">${PS.crew.includes(c.id) ? '✓ ' : ''}${c.name}</button>`).join('')}</div>`);
@@ -247,15 +250,14 @@ export function mountToolsNew(host, db, extra) {
     h += st('Parts (your cost before tax)', `${PS.parts.map((p, i) => `<div class="prow"><input inputmode="decimal" data-part="${i}" value="${esc(p)}" placeholder="Part ${i + 1} cost">${PS.parts.length > 1 ? `<button class="rm" data-del="${i}" aria-label="Remove part">✕</button>` : ''}</div>`).join('')}
      <button class="addl" data-addpart>+ Add another part</button>
      <label class="sw"><input type="checkbox" data-warranty ${PS.warranty ? 'checked' : ''}> Warranty parts (no charge to the customer)</label>${pst}`);
-    h += st('Refrigerant needed?', seg('ref', [['no', 'No'], ['yes', 'Yes']], PS.ref ? 'yes' : 'no') + (PS.ref ? `<div style="margin-top:8px">${seg('reftype', Object.entries(R.refrigerant).map(([k, g]) => [k, g.label]), PS.refType)}</div>
-     <div class="two" style="margin-top:8px">${fld('refQty', 'Amount added', PS.refUnit === 'oz' ? 'e.g. 12' : 'e.g. 1.5', 'refq')}<div style="align-self:end;margin-bottom:12px">${seg('refunit', [['lb', 'lb'], ['oz', 'oz']], PS.refUnit)}</div></div>
-     <small class="muted" id="refnote">${R.refrigerant[PS.refType].label}: ${money(R.refrigerant[PS.refType].price)}/lb, minimum ½ lb (8 oz).</small>` : ''));
+    h += refStep();
    } else h += st('Costs (your cost before tax)', `<div class="two">${fld('materials', 'Materials', 'e.g. 6500')}${d === 'install' ? fld('subs', 'Subcontractors (real quotes)', 'e.g. 1200') : ''}</div>${pst}`);
+   if (d === 'install') h += refStep();   // v0.90 (Calvin 2026-12-01): refrigerant on installs too
    h += st('Net margin', `<div class="mrow"><button class="stepb" data-net="-1" aria-label="Lower margin">−</button><input type="range" min="${R.dept[d].net}" max="50" step="1" value="${PS.net}" data-netr><button class="stepb" data-net="1" aria-label="Raise margin">+</button><b id="mv">${PS.net}%</b></div><small class="muted">Minimum ${R.dept[d].net}% net${d === 'install' ? ` (aim for ${R.dept[d].gross}% gross)` : ''}.</small>`);
   }
   pin.innerHTML = h; pOut(); }
  function pOut() { const k = PS.pst ? 1 + R.pst : 1, rq = num(PS.refQty);
-  const s = { ref: (PS.ref && PS.dept === 'service' && PS.kind !== 'diag') ? { type: PS.refType, lb: PS.refUnit === 'oz' ? rq / 16 : rq, k } : null, dept: PS.dept, kind: PS.kind, crew: (PS.dept === 'service' && PS.kind === 'diag') ? ['calvin'] : PS.crew, hours: num(PS.hours), travel: num(PS.travel), materials: num(PS.materials) * k, subs: num(PS.subs), parts: PS.parts.map(num).filter(Boolean).map(x => x * k), warranty: PS.warranty, net: PS.net };
+  const s = { ref: (PS.ref && ((PS.dept === 'service' && PS.kind !== 'diag') || PS.dept === 'install')) ? { type: PS.refType, lb: PS.refUnit === 'oz' ? rq / 16 : rq, k } : null, dept: PS.dept, kind: PS.kind, crew: (PS.dept === 'service' && PS.kind === 'diag') ? ['calvin'] : PS.crew, hours: num(PS.hours), travel: num(PS.travel), materials: num(PS.materials) * k, subs: num(PS.subs), parts: PS.parts.map(num).filter(Boolean).map(x => x * k), warranty: PS.warranty, net: PS.net };
   const r = price(s); const refLow = !!(s.ref && rq > 0 && (PS.refUnit === 'oz' ? rq < 16 * R.refMinLb : rq < R.refMinLb));   // below 1/2 lb or 8 oz = not allowed (Calvin 2026-11-21)
   const ri = R0.getElementById('refq'); if (ri) ri.classList.toggle('bad', refLow); const rn = R0.getElementById('refnote'); if (rn) { rn.style.color = refLow ? 'var(--red)' : ''; rn.textContent = refLow ? `Below the minimum charge: enter at least ${PS.refUnit === 'oz' ? '8 oz' : '0.5 lb'}.` : `${R.refrigerant[PS.refType].label}: ${money(R.refrigerant[PS.refType].price)}/lb, minimum ½ lb (8 oz).`; }
   const H = '<div class="ph"><h2>Price</h2></div>';

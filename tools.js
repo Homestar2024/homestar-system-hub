@@ -49,9 +49,11 @@ export function price(s, R = RATES) {
     const labour = s.hours * crewLab, direct = s.materials + s.subs + labour, ohCost = s.hours * oh * crew.length;
     const byNet = (direct + ohCost) / (1 - net), byGross = direct / (1 - d.gross / 100);
     const job = byNet;                                                   // priced on 12% net (Calvin 2026-11-20); 40% gross is a target, shown below
-    const sub = job + travelPrice; const card = sub * R.cardFeeInstall / (1 - R.cardFeeInstall);
-    out.lines = [[`Job (materials, subs, ${names} labour + overhead, margin)`, job], ['Travel at break-even', travelPrice], ['Card fee 3%', card]];
-    Object.assign(out, { pre: sub + card, fee: card, direct: direct + s.travel * crewLab, cost: direct + ohCost + travelPrice, floor: byGross > byNet ? 'gross' : 'net' });
+    let iRef = 0, iRefCost = 0, iRefLine = null;                         // v0.90 (Calvin 2026-12-01): refrigerant on installs too - same per-lb price + 1/2 lb minimum as service
+    if (s.ref && s.ref.lb > 0 && R.refrigerant[s.ref.type]) { const g = R.refrigerant[s.ref.type], billed = Math.max(R.refMinLb, s.ref.lb); iRef = billed * g.price; iRefCost = s.ref.lb * g.cost * (s.ref.k || 1); iRefLine = [`Refrigerant ${g.label} ${+billed.toFixed(2)} lb × ${money(g.price)}/lb${billed > s.ref.lb ? ' (½ lb minimum)' : ''}`, iRef]; }
+    const sub = job + travelPrice + iRef; const card = sub * R.cardFeeInstall / (1 - R.cardFeeInstall);
+    out.lines = [[`Job (materials, subs, ${names} labour + overhead, margin)`, job], ...(iRefLine ? [iRefLine] : []), ['Travel at break-even', travelPrice], ['Card fee 3%', card]];
+    Object.assign(out, { pre: sub + card, fee: card, direct: direct + s.travel * crewLab + iRefCost, cost: direct + ohCost + travelPrice + iRefCost, floor: byGross > byNet ? 'gross' : 'net' });
   } else if (s.dept === 'service' && s.kind === 'diag') {   // FLAT diagnostic (Calvin 2026-11-21): $159 flat, travel included, no added hours, one person, no parts
     const hr = R.diag.calvin;
     const be1 = R.crew[0].rate + oh;                                     // cost basis: 1 h of Calvin at break-even ($140.71), travel not included
