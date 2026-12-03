@@ -1,3 +1,4 @@
+// v0.95 2026-12-03 (Calvin): board.js?v=40 - assist choice buttons (I will do it / Claude, do it).
 // v0.94 2026-12-03 (Calvin): board.js?v=39 - instant Calvin<->Jacob card messages + push.
 // v0.93 2026-12-03 (Calvin): board.js?v=38 - Today brief tiles link each row to its board card (tap to open, ✓ Complete).
 // v0.82 2026-11-29 (Calvin): card panel v2 on Calvin's own board (chat bubbles, Your move banner, fold-away sections), no 'Open card' pill - tap the row; bigger app icon + maskable icons (manifest v5). board.js v31.
@@ -870,7 +871,7 @@ const applyLook = (v, save = true) => { const r = document.documentElement; v = 
 try { applyLook(JSON.parse(localStorage.getItem('hb-look') || 'null')); } catch (e) {}
 // v0.48 New layout Theme button: flips light/dark, saved per person in board/view (same field Customize uses)
 const nlTheme = (me) => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; const next = dark ? 'light' : 'dark'; let c = {}; try { c = JSON.parse(localStorage.getItem('hb-look') || '{}') || {}; } catch (e) {} applyLook({ ...c, theme: next }); if (me) boardDb(sb, me.id).doc('board/view').update({ theme: next }).catch(() => {}); };
-const MODS = { tools: ['./tools.js?v=76', 'mountTools', 'Tools'], maint: ['./maint.js?v=1', 'mountMaint', 'Maintenance'], kpi: ['./kpi.js?v=2', 'mountKpi', 'KPIs'], kpinew: ['./kpinew.js?v=3', 'mountKpiNew', 'KPIs'], pipeline: ['./pipeline.js?v=10', 'mountPipeline', 'the Pipeline'], custnew: ['./custnew.js?v=4', 'mountCustNew', 'Customers'], toolsnew: ['./toolsnew.js?v=11', 'mountToolsNew', 'Tools'], board: ['./board.js?v=39', 'mountBoard', 'the Board'] };   // v0.21: Board too (board.js, build_boardmod.py)
+const MODS = { tools: ['./tools.js?v=76', 'mountTools', 'Tools'], maint: ['./maint.js?v=1', 'mountMaint', 'Maintenance'], kpi: ['./kpi.js?v=2', 'mountKpi', 'KPIs'], kpinew: ['./kpinew.js?v=3', 'mountKpiNew', 'KPIs'], pipeline: ['./pipeline.js?v=10', 'mountPipeline', 'the Pipeline'], custnew: ['./custnew.js?v=4', 'mountCustNew', 'Customers'], toolsnew: ['./toolsnew.js?v=11', 'mountToolsNew', 'Tools'], board: ['./board.js?v=40', 'mountBoard', 'the Board'] };   // v0.21: Board too (board.js, build_boardmod.py)
 function ModPage({ me, mod, owner, extra }) {
   const ref = useRef(null);
   useEffect(() => { const [src, fn, label] = MODS[mod]; let off = null, dead = false; import(src).then(m => { if (!dead && ref.current) off = m[fn](ref.current, boardDb(sb, owner || me.id), extra); }).catch(e => { if (ref.current) ref.current.textContent = "Couldn't load " + label + ' (' + e.message + '). Reload the page.'; }); return () => { dead = true; if (off) off(); }; }, []);
