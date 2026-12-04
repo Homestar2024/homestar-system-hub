@@ -1,3 +1,4 @@
+// v0.96 2026-12-03 (Calvin): Maintenance stat tiles (Due this month / Booked / Not booked / Overdue) open their list in the drawer; Back link from a customer to the list. Both seats.
 // Homestar System Hub - CUSTOMERS, NEW layout (v0.51, Jacob 2026-11-25, Calvin OK on the redesign). Built to match the Maintenance/Customers mockup
 // (mockups/hub-redesign-preview.html > Customers). Only used when html[data-layout=new]; Classic keeps maint.js untouched.
 // Data: customers/* (same rows as maint.js, company docs), meta/info (last import), meta/waitlist (NEW: {rows:[...], zones:[...]}).
@@ -41,6 +42,8 @@ a{color:var(--accent)}
 .sv{font-size:24px;font-weight:900;margin:4px 0 2px}
 .ss{font-size:12px;color:var(--text2);display:block;min-height:1.3em}
 .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.stat.click{cursor:pointer;transition:border-color .15s,transform .1s}.stat.click:hover{border-color:var(--accent)}.stat.click:active{transform:scale(.98)}.stat.click .sl::after{content:'›';margin-left:auto;font-size:15px;color:var(--muted)}
+.backl{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;font-size:13px;padding:0 0 8px;cursor:pointer;display:block}
 .stat.good .dot{background:var(--green)}.stat.warn .dot{background:var(--amber)}.stat.bad .dot{background:var(--red)}
 .em{font-size:12px;color:var(--text2);margin-top:6px}
 .em.none{color:var(--muted);font-style:italic}
@@ -281,7 +284,9 @@ function draw() {
  if (S.tab === 'All customers') { V.innerHTML = customers(); const i = $('#srch'); if (i) { i.value = q; filt(); } }
  if (S.tab === 'Warranty') V.innerHTML = warranty();
 }
-function stat(l, v, s, sub) { return `<div class="stat ${s}"><div class="sl">${s ? '<span class="dot"></span>' : ''}${esc(l)}</div><div class="sv">${v}</div><div class="ss">${sub}</div></div>`; }
+let STATL = {}, fromList = null;
+/* v0.96 (Calvin 2026-12-03): the 4 maintenance stat tiles open their list in the side panel (desktop) / bottom sheet (phone); tap a name for the customer, Back returns to the list. */
+function stat(l, v, s, sub, k) { return `<div class="stat ${s}${k ? ' click' : ''}"${k ? ` data-statl="${k}" role="button" tabindex="0" title="Show the list"` : ''}><div class="sl">${s ? '<span class="dot"></span>' : ''}${esc(l)}</div><div class="sv">${v}</div><div class="ss">${sub}</div></div>`; }
 function chip(r, v, ghost) {
  if (ghost) { const o = st(r) === 'overdue'; return `<div class="mc ghost ${o ? 'overdue' : ''}" data-open="${esc(r.id)}" title="${esc(r.name)}"><span class="t">${o ? 'overdue' : 'due'}</span> ${esc(r.name)}</div>`; }
  const done = v.status === 'done', t = done ? 'done' : (vStart(v) || 'booked');
@@ -299,11 +304,12 @@ function calendar() {
  const overAll = S.rows.filter(r => !upcoming(r) && due(r) && due(r) < TODAY_S);
  const side = (cur ? [...new Map([...overAll, ...notBm].map(r => [r.id, r])).values()] : future ? notBm : notBm).sort((a, b) => (due(a) || '') < (due(b) || '') ? -1 : 1);
  const bk = inM.filter(isBooked), em = side.filter(r => r.outreach && r.outreach.status).length, cl = side.filter(r => offerSlots(r).some(s => clash(r, s))).length;
+ STATL = { due: { t: 'Due this month', rows: inM }, booked: { t: 'Booked', rows: bk }, nb: { t: 'Not booked', rows: side }, over: { t: 'Overdue', rows: overAll } };
  const oldest = overAll.slice().sort((a, b) => due(a) < due(b) ? -1 : 1)[0];
- $('#stats').innerHTML = [stat('Due this month', inM.length, '', `${fmtT(inM.reduce((a, r) => a + mins(r), 0))} of work in total`),
-  stat('Booked', bk.length, 'good', `${fmtT(bk.reduce((a, r) => a + mins(r), 0))} scheduled`),
-  stat('Not booked', side.length, side.length ? 'warn' : 'good', `${em} emailed · ${side.length - em} not yet${cl ? ` · <span style="color:var(--red)">${cl} clash</span>` : ''}`),
-  stat('Overdue', overAll.length, overAll.length ? 'bad' : 'good', oldest ? `oldest due ${md(due(oldest))}` : 'none')].join('');
+ $('#stats').innerHTML = [stat('Due this month', inM.length, '', `${fmtT(inM.reduce((a, r) => a + mins(r), 0))} of work in total`, 'due'),
+  stat('Booked', bk.length, 'good', `${fmtT(bk.reduce((a, r) => a + mins(r), 0))} scheduled`, 'booked'),
+  stat('Not booked', side.length, side.length ? 'warn' : 'good', `${em} emailed · ${side.length - em} not yet${cl ? ` · <span style="color:var(--red)">${cl} clash</span>` : ''}`, 'nb'),
+  stat('Overdue', overAll.length, overAll.length ? 'bad' : 'good', oldest ? `oldest due ${md(due(oldest))}` : 'none', 'over')].join('');
  const first = new Date(vy, vm, 1), start = first.getDay(), days = new Date(vy, vm + 1, 0).getDate();
  let cells = ''; for (let i = 0; i < start; i++) cells += '<div class="cd out"></div>';
  for (let d = 1; d <= days; d++) { const key = `${ym}-${String(d).padStart(2, '0')}`;
@@ -321,6 +327,12 @@ function calendar() {
    <div class="agenda">${ag || '<div class="empty">Nothing booked this month.' + (showG ? '' : ' Turn on Show due dates to see who is due.') + '</div>'}</div></section>
   <section class="panel sidep"><div class="ph"><h2>Due, not booked</h2><span class="meta">${side.length}</span></div><div class="sidelist">${sideH}</div></section></div>`;
 }
+function openList(k) { const L = STATL[k]; if (!L) return; fromList = k;
+ const rows = L.rows.slice().sort((a, b) => (due(a) || '') < (due(b) || '') ? -1 : 1);
+ const body = rows.map(r => { const s = st(r), up = upcoming(r), u = units(r).length;
+  const b = up ? `<span class="badge" style="--c:var(--green)">Booked ${md(up.date)}</span>` : `<span class="badge" style="--c:var(--${s === 'overdue' ? 'red' : 'amber'})">${s === 'overdue' ? 'Overdue' : 'Due'} ${md(due(r))}</span>`;
+  return `<div class="sr" data-open="${esc(r.id)}"><div><b>${esc(r.name)}</b><small>${esc(r.address || town(r) || 'No address on file')}</small><small>${u ? u + ' unit' + (u === 1 ? '' : 's') + ' · ' + fmtT(mins(r)) : 'equipment not on file'}</small></div><div class="sre">${b}</div></div>`; }).join('') || '<div class="empty">Nobody in this list.</div>';
+ setDrawer(`<button class="x" data-close aria-label="Close">✕</button><h2>${esc(L.t)}</h2><div class="meta" style="color:var(--muted);font-size:13px;margin-bottom:10px">${rows.length} customer${rows.length === 1 ? '' : 's'} · ${new Date(vy, vm, 1).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' })} · tap a name to open it</div><div class="sidelist">${body}</div>`); }
 function customers() {
  const rows = S.rows.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
  return `<section class="panel"><div class="ph"><h2>Customers</h2><span class="meta">${rows.length} on file</span></div><input class="srch" id="srch" placeholder="Search name, address, phone, filter size…">
@@ -339,7 +351,7 @@ function warranty() {
 
 // ---------- customer drawer ----------
 function setDrawer(h) { const d = $('#drawer'); d.innerHTML = h; d.scrollTop = 0; K_.classList.add('open'); }
-function closeD() { K_.classList.remove('open'); openId = null; }
+function closeD() { K_.classList.remove('open'); openId = null; fromList = null; }
 function openC(id) {
  const r = byId(id); if (!r) return; openId = id; const f = deepFlag(r), m = mins(r), s = st(r), up = upcoming(r), u = units(r), pr = price(r), ld = lastDeep(r), url = hcpCust(r.id);
  const tel = String(r.phone || '').replace(/[^\d+]/g, '');
@@ -476,7 +488,8 @@ R.addEventListener('click', async e => {
  if (t.closest('#gapbtn')) { openGaps(); return; }
  if (t.closest('[data-close]') || t.closest('#scrim')) { closeD(); return; }
  const gr = t.closest('[data-gaprow]'); if (gr && !t.closest('[data-open]')) { gr.classList.toggle('open'); return; }
- const op = t.closest('[data-open]'); if (op) { openC(op.dataset.open); return; }
+ const sl = t.closest('[data-statl]'); if (sl) { openList(sl.dataset.statl); return; }
+ const op = t.closest('[data-open]'); if (op) { const fl = fromList && op.closest('#drawer') ? fromList : null; openC(op.dataset.open); if (fl) { fromList = fl; const d = $('#drawer'); d.insertAdjacentHTML('afterbegin', `<button class="backl" data-statl="${fl}">← Back to ${esc(STATL[fl].t)}</button>`); } else fromList = null; return; }
  const ed = t.closest('[data-edit]'); if (ed) { editC(ed.dataset.edit); return; }
  const sv = t.closest('[data-save]'); if (sv) { sv.disabled = true; await saveC(sv.dataset.save); sv.disabled = false; return; }
  if (t.closest('[data-addeq]')) { $('#f-eq').insertAdjacentHTML('beforeend', eqRow(null, null)); eqCount(); return; }
@@ -498,7 +511,7 @@ function confirmRm(btn) { if (btn.dataset.sure) return true; btn.dataset.sure = 
 R.addEventListener('change', e => { if (e.target.id === 'ghost') { try { localStorage.setItem('hb-cghost', e.target.checked ? '1' : '0'); } catch (_) {} draw(); } if (e.target.matches && e.target.matches('#f-eq select')) eqCount();
  if (e.target.id === 'w-n') { const c = S.rows.find(r => String(r.name).toLowerCase() === e.target.value.trim().toLowerCase()); if (c) { const a = R.getElementById('w-a'), p = R.getElementById('w-ph'), z = R.getElementById('w-z'); if (a && !a.value) a.value = c.address || ''; if (p && !p.value) p.value = c.phone || ''; const zz = zoneOf((c.address || '') + ' ' + town(c)); if (z && zz) z.value = zz; } } });
 R.addEventListener('input', e => { if (e.target.id === 'srch') { q = e.target.value; filt(); } });
-R.addEventListener('keydown', e => { if (e.key === 'Escape') closeD(); });
+R.addEventListener('keydown', e => { if (e.key === 'Escape') closeD(); const sl = e.target.closest && e.target.closest('[data-statl]'); if (sl && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openList(sl.dataset.statl); } });
 
 // ---------- data ----------
 let deep = false;
