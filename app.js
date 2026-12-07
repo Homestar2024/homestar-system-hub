@@ -1,5 +1,6 @@
-// v1.09 2026-12-07 (Jacob): board.js?v=48 - Maintenance tile + Call backs sheet on Jacob's board.
-// v1.08 2026-12-07 (Jacob): board.js?v=48 - close-out step chips always shown.
+// v1.09.1 2026-12-07 (Jacob): board.js?v=49
+// v1.09 2026-12-07 (Jacob): board.js?v=49 - Maintenance tile + Call backs sheet on Jacob's board.
+// v1.08 2026-12-07 (Jacob): board.js?v=49 - close-out step chips always shown.
 // v1.07 2026-12-07 (Jacob): timesheets.js?v=27 - one drive answer covers there and back.
 // v1.06.1 2026-12-07 (Jacob): timesheets.js?v=26 - map lookup handles unit #s and postal codes.
 // v1.06 2026-12-07 (Jacob): timesheets.js?v=25 - always a drive to and from jobs, drives merged into the job row, map times automatic.
@@ -7,10 +8,10 @@
 // v1.05 2026-12-07 (Jacob): timesheets.js?v=23 - map drive-time suggestions (Working from address + job addresses, OpenStreetMap).
 // v1.04 2026-12-07 (Jacob): timesheets.js?v=22 - before the first job = Office from 8:00 + 'how long was the drive?'; long gaps can be 'Back to office' (drive back + office + drive out).
 // v1.03 2026-12-07 (Jacob): timesheets.js?v=20 - Jacob's day starts 8:00, gaps <=30 min = auto Travel, longer/start gaps asked (Travel / Office / Split).
-// v1.02 2026-12-07 (Jacob): board.js?v=48 - Today redesign on Jacob's board (Needs you, Claude did log, Close-outs, Calvin's correspondence chains).
-// v1.01 2026-12-07 (Jacob): board.js?v=48 - HCP segment name on Jacob's job panel.
-// v1.00 2026-12-07 (Jacob): schedule job panel redesign + Sercon site address on Jacob's board. board.js?v=48
-// v0.99 2026-12-07 (Jacob): board.js?v=48 - schedule job panel on Jacob's board: related cards, Customers record, HCP job/customer links.
+// v1.02 2026-12-07 (Jacob): board.js?v=49 - Today redesign on Jacob's board (Needs you, Claude did log, Close-outs, Calvin's correspondence chains).
+// v1.01 2026-12-07 (Jacob): board.js?v=49 - HCP segment name on Jacob's job panel.
+// v1.00 2026-12-07 (Jacob): schedule job panel redesign + Sercon site address on Jacob's board. board.js?v=49
+// v0.99 2026-12-07 (Jacob): board.js?v=49 - schedule job panel on Jacob's board: related cards, Customers record, HCP job/customer links.
 // v0.98 2026-12-07 (Jacob): board.js?v=42 - New card 'Send to Calvin' on Jacob's board (straight to Calvin's To Do).
 // v0.97 2026-12-07 (Jacob): board.js?v=41 - Jacob's own board gets card panel v2 + Today rows linked to cards, SVG icons instead of emoji. Calvin unchanged.
 // v0.96 2026-12-03 (Calvin): custnew.js?v=5 - maintenance stat tiles open their lists.
@@ -887,7 +888,7 @@ const applyLook = (v, save = true) => { const r = document.documentElement; v = 
 try { applyLook(JSON.parse(localStorage.getItem('hb-look') || 'null')); } catch (e) {}
 // v0.48 New layout Theme button: flips light/dark, saved per person in board/view (same field Customize uses)
 const nlTheme = (me) => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; const next = dark ? 'light' : 'dark'; let c = {}; try { c = JSON.parse(localStorage.getItem('hb-look') || '{}') || {}; } catch (e) {} applyLook({ ...c, theme: next }); if (me) boardDb(sb, me.id).doc('board/view').update({ theme: next }).catch(() => {}); };
-const MODS = { tools: ['./tools.js?v=83', 'mountTools', 'Tools'], maint: ['./maint.js?v=1', 'mountMaint', 'Maintenance'], kpi: ['./kpi.js?v=2', 'mountKpi', 'KPIs'], kpinew: ['./kpinew.js?v=3', 'mountKpiNew', 'KPIs'], pipeline: ['./pipeline.js?v=10', 'mountPipeline', 'the Pipeline'], custnew: ['./custnew.js?v=5', 'mountCustNew', 'Customers'], toolsnew: ['./toolsnew.js?v=18', 'mountToolsNew', 'Tools'], board: ['./board.js?v=48', 'mountBoard', 'the Board'] };   // v0.21: Board too (board.js, build_boardmod.py)
+const MODS = { tools: ['./tools.js?v=83', 'mountTools', 'Tools'], maint: ['./maint.js?v=1', 'mountMaint', 'Maintenance'], kpi: ['./kpi.js?v=2', 'mountKpi', 'KPIs'], kpinew: ['./kpinew.js?v=3', 'mountKpiNew', 'KPIs'], pipeline: ['./pipeline.js?v=10', 'mountPipeline', 'the Pipeline'], custnew: ['./custnew.js?v=5', 'mountCustNew', 'Customers'], toolsnew: ['./toolsnew.js?v=18', 'mountToolsNew', 'Tools'], board: ['./board.js?v=49', 'mountBoard', 'the Board'] };   // v0.21: Board too (board.js, build_boardmod.py)
 function ModPage({ me, mod, owner, extra }) {
   const ref = useRef(null);
   useEffect(() => { const [src, fn, label] = MODS[mod]; let off = null, dead = false; import(src).then(m => { if (!dead && ref.current) off = m[fn](ref.current, boardDb(sb, owner || me.id), extra); }).catch(e => { if (ref.current) ref.current.textContent = "Couldn't load " + label + ' (' + e.message + '). Reload the page.'; }); return () => { dead = true; if (off) off(); }; }, []);

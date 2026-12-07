@@ -1,3 +1,4 @@
+// v1.09.1 2026-12-07 (Jacob): Maintenance tile + Claude did button show right away (empty until Board Check writes board/maintenance).
 // v1.09 2026-12-07 (Jacob): Maintenance tile (replaces Claude did - now a small button) + Call backs sheet with Called back / Spam on Jacob's board.
 // v1.08 2026-12-07 (Jacob): Close-outs sheet always shows the 8 step chips (grey until the Closeout run fills them).
 // v1.02 2026-12-07 (Jacob): Today redesign on Jacob's board - Needs you (real to-dos), Claude did (log), Close-outs (8 steps), Calvin's correspondence (7 days, full chains). Calvin unchanged.
@@ -616,7 +617,7 @@ var NLI={mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 
 function nlBrief(d){if(d)nlBriefD=d;const el=R.getElementById("nlToday");if(!el||!NL())return;nlSchedRender();
  const {T,rest}=nlTiles();
  const pipes="";   /* v0.55: pipelines moved to their own Pipeline tab */
- el.innerHTML=(NLJ?NJTCSS+NJMTCSS+(njMtD?`<div class="njcd"><button data-nltile="log">${nji2("spark")}Claude did <b>${njLog().filter(e=>njToday(e.at)).length}</b></button></div>`:""):"")+`<div class="nltiles">${T.map(t=>`<button class="nlt ${t.n?"":"zero"}" data-nltile="${t.k}" style="--tc:${t.tc}"><span class="th"><span class="ti"><svg viewBox="0 0 24 24">${NLI[t.ic]||""}</svg></span><span class="tl">${esc(t.l)}</span></span><span class="tn">${t.n}${t.u?`<small>${esc(t.u)}</small>`:""}</span><span class="tp">${esc(t.p||"")}</span>${t.ch?`<span class="tch">${t.ch.map(([l,c])=>`<i style="--c:${c||"var(--muted)"}">${esc(l)}</i>`).join("")}</span>`:""}${t.pr?`<span class="tpr">${t.pr.map(d=>`<i class="${d?"d":""}"></i>`).join("")}</span>`:""}</button>`).join("")}</div>${pipes}`;
+ el.innerHTML=(NLJ?NJTCSS+NJMTCSS+`<div class="njcd"><button data-nltile="log">${nji2("spark")}Claude did <b>${njLog().filter(e=>njToday(e.at)).length}</b></button></div>`:"")+`<div class="nltiles">${T.map(t=>`<button class="nlt ${t.n?"":"zero"}" data-nltile="${t.k}" style="--tc:${t.tc}"><span class="th"><span class="ti"><svg viewBox="0 0 24 24">${NLI[t.ic]||""}</svg></span><span class="tl">${esc(t.l)}</span></span><span class="tn">${t.n}${t.u?`<small>${esc(t.u)}</small>`:""}</span><span class="tp">${esc(t.p||"")}</span>${t.ch?`<span class="tch">${t.ch.map(([l,c])=>`<i style="--c:${c||"var(--muted)"}">${esc(l)}</i>`).join("")}</span>`:""}${t.pr?`<span class="tpr">${t.pr.map(d=>`<i class="${d?"d":""}"></i>`).join("")}</span>`:""}</button>`).join("")}</div>${pipes}`;
  if(nlKind==="tile")nlSheet();}
 var nlBriefRows=[];
 /* v0.93 (Calvin 2026-12-03): brief-tile rows (Installs & orders, Schedule, Calls & messages...) link to the board card they are about - job/estimate # first (exact ref, then title/job/id/summary), then "First Last" or "First (Org)" in a card title; a follow-on line starting with the same first name inherits the card above. Archive cards never match. */
@@ -712,9 +713,9 @@ const njIni2=n=>String(n||"").split(/[\s&]+/).filter(Boolean).map(w=>w[0]).join(
 function njCb(){const C=(njCbD&&njCbD.calls)||[],A=njCbA||{};const st=c=>(A[c.num]&&A[c.num].t)||(c.spam?"spam":"");
  return {open:C.filter(c=>!st(c)),called:C.filter(c=>st(c)==="called"),spam:[...C.filter(c=>st(c)==="spam"),...Object.entries(A).filter(([n,a])=>a&&a.t==="spam"&&!C.some(c=>c.num===n)).map(([n])=>({num:n,name:"",times:[]}))]}}
 function njMtTiles(T){const by=k=>T.findIndex(t=>t.k===k);
- const i=by("log");if(i>=0&&njMtD){const L=njMt();const dr=L.filter(x=>x.stage==="draft").length,ca=L.filter(x=>x.stage==="call"&&x.due2).length,m=njIso(new Date()).slice(0,7);
+ const i=by("log");if(i>=0){const L=njMt();const dr=L.filter(x=>x.stage==="draft").length,ca=L.filter(x=>x.stage==="call"&&x.due2).length,m=njIso(new Date()).slice(0,7);
   const won=L.filter(x=>x.stage==="won"&&String((x.act&&x.act.at)||x.wonAt||"").slice(0,7)===m).length,lost=L.filter(x=>x.stage==="lost"&&String((x.act&&x.act.at)||x.lostAt||"").slice(0,7)===m).length;
-  T[i]={k:"maint",l:"Maintenance",ic:"check",tc:"var(--ok)",n:dr+ca,u:"to act on",p:dr+ca?[dr?dr+" draft"+(dr===1?"":"s")+" to send":"",ca?ca+" to call":""].filter(Boolean).join(" · "):L.length?"Nothing to do - waiting on replies":"No maintenance emails yet",ch:(won||lost)?[[won+" won this month","var(--ok)"],[lost+" lost","var(--hot)"]]:null,nj:1}}
+  T[i]={k:"maint",l:"Maintenance",ic:"check",tc:"var(--ok)",n:dr+ca,u:"to act on",p:dr+ca?[dr?dr+" draft"+(dr===1?"":"s")+" to send":"",ca?ca+" to call":""].filter(Boolean).join(" · "):L.length?"Nothing to do - waiting on replies":njMtD?"No maintenance emails yet":"Fills in after the next Board Check run",ch:(won||lost)?[[won+" won this month","var(--ok)"],[lost+" lost","var(--hot)"]]:null,nj:1}}
  const j=by("cb");if(j>=0&&njCbD){const c=njCb();const o=[...c.open].sort((a,b)=>String((a.times||[])[0]).localeCompare(String((b.times||[])[0])))[0];
   T[j]={k:"cb",l:"Call backs",ic:"phone",tc:"var(--ok)",n:c.open.length,u:"to call back",p:o?"Oldest: "+(o.name||o.num)+" · "+njShort((o.times||[])[0])+" "+njTm((o.times||[])[0])+(o.voicemail?" (voicemail)":""):"Everyone has been called back",nj:1}}
  return T}
