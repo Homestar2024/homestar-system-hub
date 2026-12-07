@@ -1,3 +1,4 @@
+// v0.98 2026-12-07 (Jacob): New card form on Jacob's board gets 'Send to Calvin' (straight to Calvin's To Do via board_give, no card on Jacob's board).
 // v0.97 2026-12-07 (Jacob): Jacob's own board uses card panel v2 + Today rows linked to cards (like Calvin's), emoji replaced by SVG icons on his side. Calvin unchanged.
 // v0.95 2026-12-03 (Calvin): assist choice on cards (assistAsk -> "I'll do it" / "Claude, do it" sets assistChoice + needsClaude).
 // v0.94 2026-12-03 (Calvin): Message Jacob / Message Calvin on given cards - instant (db 037 board_peer_msg) with a phone push; "New from X" flag until opened; Claude skips peer:true messages.
@@ -890,18 +891,27 @@ function nlSchedRender(){const el=R.getElementById("nlSched");if(!el||!NL())retu
  ${loose.length?`<div class="nlsch" style="margin-top:10px">${loose.map(x=>`<div class="ch"${x.id?` data-nljob="${esc(x.text)}" data-nlid="${esc(x.id)}" style="cursor:pointer"`:""}><b>${esc(x.time||"")}</b><span>${esc(x.text)}</span></div>`).join("")}</div>`:""}
  ${!jobs.length&&!loose.length?`<div class="hint" style="margin-top:8px">No jobs booked today or tomorrow.</div>`:""}`;
  const n=cards.filter(c=>isOpen(c)).length,on=R.getElementById("nlOpenN");if(on)on.textContent=n+" open";}
+/* v0.98 (Jacob 2026-12-07): New card -> "Send to Calvin" goes straight to Calvin's To Do (board_give, same as Give) without a card on Jacob's board. Jacob's board only. */
+function nlCalvinP(){if(!NLJ||!Array.isArray(GIVE))return null;return GIVE.find(p=>/^calvin\b/i.test(String(p.first||p.name||"")))||null}
 function nlNewForm(){nlKind="new";nlOpen=null;const sh=R.getElementById("nlSheet"),sc=R.getElementById("nlScrim");
  sh.innerHTML=`<div class="nlgrab"></div><div class="nlsh-h"><h3>New card</h3><button class="nlx" data-nlclose aria-label="Close">✕</button></div>
  <div class="nld nlnew"><label>What needs doing?<textarea id="nln-text" rows="4" placeholder="e.g. Call Alex Morgan back about the furnace price"></textarea></label>
  <div class="two"><label>Customer<input id="nln-cust" placeholder="optional"></label><label>Job #<input id="nln-job" placeholder="optional"></label></div>
  <label>Lane<select id="nln-lane">${LANES.filter(([k])=>k!=="done").map(([k,l])=>`<option value="${k}" ${k==="todo"?"selected":""}>${l}</option>`).join("")}</select></label>
  <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:.9rem;color:var(--ink)"><input type="checkbox" id="nln-claude" checked style="width:auto;margin:0"> Ask Claude to work on it at the next check</label>
- <div class="row"><button class="nlb pri" data-nlcreate>Add card</button><button class="nlb" data-nlclose>Cancel</button><span class="hint" id="nlnmsg"></span></div></div>`;
+ <div class="row"><button class="nlb pri" data-nlcreate>Add card</button>${nlCalvinP()?`<button class="nlb" data-nlcalvin>Send to ${esc(nlCalvinP().first)}</button>`:""}<button class="nlb" data-nlclose>Cancel</button><span class="hint" id="nlnmsg"></span></div>${nlCalvinP()?`<div class="hint" style="margin-top:6px">Send to ${esc(nlCalvinP().first)} puts it straight in his To Do - nothing is added to your board.</div>`:""}</div>`;
  sh.classList.add("on");sc.classList.add("on");setTimeout(()=>{const t=R.getElementById("nln-text");if(t)t.focus()},50)}
 R.addEventListener("click",async e=>{if(!NL())return;
  const dy=e.target.closest("[data-nlday]");if(dy){nlDay=+dy.dataset.nlday;nlSchedRender();return}
  const jb=e.target.closest("[data-nljob]");if(jb){nlKind="job";const sh=R.getElementById("nlSheet");const rich=jb.dataset.nlid&&nlSchedSheet(jb.dataset.nlid);if(rich){sh.innerHTML=rich;sh.classList.add("on");R.getElementById("nlScrim").classList.add("on");return}sh.innerHTML=`<div class="nlgrab"></div><div class="nlsh-h"><h3>Job</h3><button class="nlx" data-nlclose aria-label="Close">✕</button></div><div class="nld">${esc(jb.dataset.nljob)}</div>`;sh.classList.add("on");R.getElementById("nlScrim").classList.add("on");return}
  if(e.target.closest("[data-nlnew]")){nlNewForm();return}
+ const sc2=e.target.closest("[data-nlcalvin]");if(sc2&&opts.sb&&opts.me){const p=nlCalvinP();if(!p)return;const g=k=>{const el=R.getElementById(k);return el?el.value.trim():""};const text=g("nln-text"),m=R.getElementById("nlnmsg");if(!text){if(m)m.textContent="Type what needs doing.";return}
+  sc2.disabled=true;if(m)m.textContent="Sending…";const at=nowIso(),mine=String(opts.me.name||"").split(/\s+/)[0]||"Jacob";
+  const card={title:text.length>70?text.slice(0,67)+"…":text,detail:text.length>70?text:"",column:"todo",priority:"normal",source:"calvin",needsClaude:false,created:at,updated:at,fromOwner:opts.me.name,originOwner:opts.me.id,handoffNote:text,msgs:[{from:"person",by:mine,text:`Sent to ${p.first}: ${text}`,at}]};const cu=g("nln-cust"),jo=g("nln-job");if(cu)card.customer=cu;if(jo)card.job=jo;
+  const doc="from-new-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,6);
+  const {error}=await opts.sb.rpc("board_give",{p_to:p.id,p_doc:doc,p_data:card});
+  if(error){sc2.disabled=false;if(m)m.textContent="Couldn't send: "+error.message;return}
+  nlClose();toast("Sent to "+p.first+"'s To Do");return}
  const cr=e.target.closest("[data-nlcreate]");if(cr&&db){const g=k=>{const el=R.getElementById(k);return el?el.value.trim():""};const text=g("nln-text");if(!text){const m=R.getElementById("nlnmsg");if(m)m.textContent="Type what needs doing.";return}
   cr.disabled=true;const id="req-"+Date.now().toString(36),at=nowIso(),by=opts.me&&opts.me.name?String(opts.me.name).split(/\s+/)[0]:undefined,lane=g("nln-lane")||"todo",ask=!!(R.getElementById("nln-claude")||{}).checked;
   const card={title:text.length>70?text.slice(0,67)+"…":text,detail:text.length>70?text:"",column:lane,priority:"normal",source:"calvin",needsClaude:ask,created:at,updated:at,msgs:[{from:"calvin",...(by?{by}:{}),text,at}]};const cu=g("nln-cust"),jo=g("nln-job");if(cu)card.customer=cu;if(jo)card.job=jo;
