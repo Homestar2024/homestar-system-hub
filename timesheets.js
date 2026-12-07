@@ -1,4 +1,4 @@
-// Homestar HQ - Timesheets (v24 2026-12-07: job-address lookup skips Customers fields that aren't lists (one bad record stopped the whole lookup); v23 2026-12-07 Jacob: map drive-time suggestions - one saved 'Working from' address + job addresses from Customers / schedule, OpenStreetMap route, 'Use N min' buttons; v22 2026-12-07 Jacob: a long gap between jobs can be 'Back to office' = drive back (charged to the job he left) + Office + drive out (charged to the next job); v21 2026-12-07 Jacob: before the first job = Office from 8:00, then he's asked only how long the drive to the job was (No drive / 10-45 min / other) - the drive comes off the end of the Office row; v20 2026-12-07 Jacob: his day starts 8:00; gap before the first job is always asked, gaps between jobs <=30 min = auto Travel to the next job, >30 min asked (Travel / Office / Split); Office still tops the day up to 8 h after the last job; Send waits until every gap is answered; v19 2026-11-25 Jacob: optional New-layout look - mountTimesheets(root,{...,look:'new',css}) adds the New header/CSS, Pay dates label, no emoji, bank + sick side by side; logic unchanged; v13 2026-11-24: SICK DAYS - a row can be 'Pay as: Sick day (paid)' (Sick column in the Excel, not dept/regular hours, note in the Notes column); BC 5 paid sick days per calendar year counter; Banked hours tab = 'Bank & sick days' with an Everyone-style person picker, bank + sick sections; edit reasons now print in the Excel Notes column (Calvin); v12 2026-11-24: History has an Everyone / per-person filter (Calvin); v11 2026-11-23: Jacob's 8 h day - every weekday is topped up to 8 h with an Office row (8 h minus field time; a weekday with no HCP time gets a flagged 8 h Office row to remove if he was off); v10 2026-11-21: Excel EMPLOYEE box = the person's HQ name (was always the template's Calvin Windsor) - server ts-file + this fallback (Calvin); v9 2026-11-21: History flag / to-look-at chips open a quick dialog; new Payroll dates tab (Calvin); v8 2026-11-21: History = clickable list (pay period, Filed tag, warnings/flags); tap opens a preview of every row and hours, with Edit & re-file, Excel and Delete inside (Calvin); v7 2026-11-21: freshness check before Generate; v6 2026-11-21: owner Delete in History (ts-file delete); v5 2026-11-21: server filing via Edge Function ts-file, no Microsoft sign-in; phone row list; v4 2026-11-20: edit & re-file as REVISED, verification column; v3: manual row edits with reasons, banked-hours drill-down + owner bank adjust; v2: instant filing via Microsoft Graph; v1 same day, Calvin). mountTimesheets(root, {sb, me, people})
+// Homestar HQ - Timesheets (v25 2026-12-07 Jacob: always a drive to AND from jobs; drives merge into the job's own row; map times used automatically, asked only when there's no map time; Board Check's board/job_addresses (HCP job + site addresses) used first; v24 2026-12-07: job-address lookup skips Customers fields that aren't lists (one bad record stopped the whole lookup); v23 2026-12-07 Jacob: map drive-time suggestions - one saved 'Working from' address + job addresses from Customers / schedule, OpenStreetMap route, 'Use N min' buttons; v22 2026-12-07 Jacob: a long gap between jobs can be 'Back to office' = drive back (charged to the job he left) + Office + drive out (charged to the next job); v21 2026-12-07 Jacob: before the first job = Office from 8:00, then he's asked only how long the drive to the job was (No drive / 10-45 min / other) - the drive comes off the end of the Office row; v20 2026-12-07 Jacob: his day starts 8:00; gap before the first job is always asked, gaps between jobs <=30 min = auto Travel to the next job, >30 min asked (Travel / Office / Split); Office still tops the day up to 8 h after the last job; Send waits until every gap is answered; v19 2026-11-25 Jacob: optional New-layout look - mountTimesheets(root,{...,look:'new',css}) adds the New header/CSS, Pay dates label, no emoji, bank + sick side by side; logic unchanged; v13 2026-11-24: SICK DAYS - a row can be 'Pay as: Sick day (paid)' (Sick column in the Excel, not dept/regular hours, note in the Notes column); BC 5 paid sick days per calendar year counter; Banked hours tab = 'Bank & sick days' with an Everyone-style person picker, bank + sick sections; edit reasons now print in the Excel Notes column (Calvin); v12 2026-11-24: History has an Everyone / per-person filter (Calvin); v11 2026-11-23: Jacob's 8 h day - every weekday is topped up to 8 h with an Office row (8 h minus field time; a weekday with no HCP time gets a flagged 8 h Office row to remove if he was off); v10 2026-11-21: Excel EMPLOYEE box = the person's HQ name (was always the template's Calvin Windsor) - server ts-file + this fallback (Calvin); v9 2026-11-21: History flag / to-look-at chips open a quick dialog; new Payroll dates tab (Calvin); v8 2026-11-21: History = clickable list (pay period, Filed tag, warnings/flags); tap opens a preview of every row and hours, with Edit & re-file, Excel and Delete inside (Calvin); v7 2026-11-21: freshness check before Generate; v6 2026-11-21: owner Delete in History (ts-file delete); v5 2026-11-21: server filing via Edge Function ts-file, no Microsoft sign-in; phone row list; v4 2026-11-20: edit & re-file as REVISED, verification column; v3: manual row edits with reasons, banked-hours drill-down + owner bank adjust; v2: instant filing via Microsoft Graph; v1 same day, Calvin). mountTimesheets(root, {sb, me, people})
 // Data: time_entries (HCP time, synced by Claude), pay_periods, timesheets (sent/filed), bank_ledger (banked hours vault), sick_leave (paid sick days, kept in step with sheets by a DB trigger).
 const SICK_DAYS = 5;   // BC ESA s.49.1: 5 paid sick days per calendar year (after 90 days), no carry-over
 // Rules (Timesheets\00 TIMESHEETS README.md): start = first of On my way / Time started; each row rounds to 0.1 h (Excel ROUND half up);
@@ -23,7 +23,7 @@ export const folderOf = (p) => { const pd = D(p.pay_date); return `Harlow Bookke
 
 // Pure: build the timesheet from entries. Returns rows (sorted), totals, and the >80 trim plan.
 export function build(entries, cap = 80) {
-  const rows = entries.map(e => ({ id: e.id, date: e.work_date, job: e.job_no, customer: e.customer || '', dept: e.dept, s: mins(e.start_t), e: mins(e.end_t), note: e.note || '', flag: e.flag || '', edited: !!e.edited, reason: e.reason || '', manual: !!e.manual, sick: !!e.sick, gap: e.gap || '', gapId: e.gapId || '', gapStart: !!e.gapStart, nj: e.nj || '', nc: e.nc || '', pj: e.pj || '', pc: e.pc || '' }))
+  const rows = entries.map(e => ({ id: e.id, date: e.work_date, job: e.job_no, customer: e.customer || '', dept: e.dept, s: mins(e.start_t), e: mins(e.end_t), note: e.note || '', flag: e.flag || '', edited: !!e.edited, reason: e.reason || '', manual: !!e.manual, sick: !!e.sick, gap: e.gap || '', gapId: e.gapId || '', gapStart: !!e.gapStart, nj: e.nj || '', nc: e.nc || '', pj: e.pj || '', pc: e.pc || '', gapEnd: !!e.gapEnd, drives: e.drives || null }))
     .filter(r => r.e > r.s).sort((a, b) => (a.date + hm(a.s)).localeCompare(b.date + hm(b.s)));
   const tot = (rs) => Math.round(rs.reduce((a, r) => a + rh(r.e - r.s) * 10, 0)) / 10;
   const raw = tot(rows); const bank = [];
@@ -234,7 +234,13 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
   function eff() {
     const E = S.edits || { upd: {}, del: [], add: [] };
     const base = [...S.entries.filter(e => !E.del.includes(e.id)).map(e => E.upd[e.id] ? { ...e, ...E.upd[e.id], edited: true } : e), ...E.add];
-    return [...base, ...officeFill(base).filter(e => !E.del.includes(e.id)).map(e => E.upd[e.id] ? { ...e, ...E.upd[e.id], edited: true } : e)];
+    const fill = officeFill(base).filter(e => !E.del.includes(e.id)).map(e => E.upd[e.id] ? { ...e, ...E.upd[e.id], edited: true } : e);
+    const rows = base.map(e => ({ ...e })); const extra = [];
+    fill.forEach(r => { const tg = r.into && !r.edited ? rows.find(x => x.id === r.into) : null;   // v25: a drive is part of its job
+      if (!tg) { extra.push(r); return; }
+      if (r.side === 'before') tg.start_t = r.start_t; else tg.end_t = r.end_t;
+      tg.note = (tg.note ? tg.note + ' | ' : '') + r.note; tg.drives = [...(tg.drives || []), { gapId: r.gapId, min: r.mins, side: r.side, src: r.src }]; });
+    return [...rows, ...extra];
   }
   // Calvin 2026-11-23: Jacob works 8 h a day, 5 days a week; whatever isn't field time is Office.
   // v20 2026-12-07 (Jacob): his day starts at 8:00. Office runs from 8:00 until the first job - but that start gap is ALWAYS asked
@@ -242,42 +248,58 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
   // over 30 min = asked (Travel / Office / Split - split = travel at the end of the gap, office before it). After the last job,
   // Office tops the day up to 8 h like before. A weekday with no HCP time still gets a flagged 8 h Office row.
   // Answers live in S.edits.gaps; Send waits until every gap is answered. Edit or remove any of these rows like any row.
-  const OFFICE_DAY = 8, DAY_START = 8 * 60, AUTO_TRAVEL = 30;
+  const OFFICE_DAY = 8, DAY_START = 8 * 60, AUTO_TRAVEL = 30, END_GUESS = 15;
+  // v25 2026-12-07 (Jacob): there is ALWAYS a drive to and from jobs, and every drive is part of the job (merged into the job's row, not its own row).
+  // Morning: Office 8:00 -> drive -> first job (drive = his answer, else the map time automatically; asked only when there's no map time).
+  // End of day: drive back from the last job (his answer, else the map time; asked when there's none - shown as 15 min until answered), then Office tops up to 8 h.
+  // A job whose HCP note already says travel/returned keeps its own time (no extra drive). Gaps between jobs: <=30 min = drive to the next job; longer = asked.
   const officeFill = (list) => {
     const who = people.find(x => x.id === S.person) || {};
     if (!/^jacob\b/i.test(String(who.name || '')) && String(who.email || '').toLowerCase() !== 'office@homestarhvac.ca') return [];
     const p = P(); if (!p || S.revise) return [];   // revising: the filed rows already hold the Office fill (and any removed days stay removed)
-    const G = (S.edits && S.edits.gaps) || {}; const out = []; const len = (r) => mins(r.end_t) - mins(r.start_t);
+    const G = (S.edits && S.edits.gaps) || {}; const DR = S.drive || {}; const out = []; const len = (r) => mins(r.end_t) - mins(r.start_t);
+    const hasTravel = (e) => /travel|returned|drove/i.test(String(e.note || ''));
+    const ans = (id, mapKey) => { const a = G[id]; if (a && a.t === 'ask') return null; if (a) return { ...a, src: 'you' }; const m = DR[id] && DR[id][mapKey]; return m ? { t: 'split', tr: m, src: 'map' } : null; };
     for (let d = p.start_date; d <= p.end_date; d = addDays(d, 1)) {
       const wd = D(d).getDay(); if (wd === 0 || wd === 6) continue;
       const rs = list.filter(e => e.work_date === d && len(e) > 0).sort((a, b) => mins(a.start_t) - mins(b.start_t));
       const jobs = rs.filter(e => !e.sick); const add = [];
-      const gapRows = (id, s, e, nx, auto, pv) => {
-        const g = e - s; const jx = { nj: nx.job_no, nc: nx.customer || '', pj: pv ? pv.job_no : '', pc: pv ? pv.customer || '' : '' }; const tr = { job_no: nx.job_no, customer: nx.customer || '', dept: nx.dept };
-        if (auto) return [{ id, work_date: d, ...tr, start_t: hm(s), end_t: hm(e), auto: true, gapId: id, note: `Travel to ${nx.job_no} (auto - ${g} min between jobs)` }];
-        const a = G[id];
-        if (!a && s === DAY_START) return [{ ...jx, id, work_date: d, job_no: 'Office', customer: '', dept: 'O', start_t: hm(s), end_t: hm(e), auto: true, gap: 'ask', gapStart: true, gapId: id,
-          flag: `How long was the drive to ${nx.job_no}?`, note: 'Office from 8:00 - the drive comes off the end of it' }];
-        if (!a) return [{ ...jx, id, work_date: d, job_no: 'Gap', customer: `${g} min before ${nx.job_no}`, dept: 'O', start_t: hm(s), end_t: hm(e), auto: true, gap: 'ask', gapId: id,
-          flag: 'Travel, Office, a split, or back to the office? Pick below', note: `${g} min between jobs` }];
-        if (a.t === 'travel') return [{ id, work_date: d, ...tr, start_t: hm(s), end_t: hm(e), auto: true, gap: 'ans', gapId: id, note: `Travel to ${nx.job_no} (you picked Travel)` }];
-        if (a.t === 'office') return [{ id, work_date: d, job_no: 'Office', customer: '', dept: 'O', start_t: hm(s), end_t: hm(e), auto: true, gap: 'ans', gapId: id, note: s === DAY_START ? 'Office from 8:00 (no drive)' : 'Office (you picked Office)' }];
-        if (a.t === 'office3' && pv) {   // drove back to the office, worked there, then drove out to the next job
-          const bk = Math.max(0, Math.min(g, Math.round(+a.back || 0))), t2 = Math.max(0, Math.min(g - bk, Math.round(+a.tr || 0)));
-          return [...(bk > 0 ? [{ id: id + ':b', work_date: d, job_no: pv.job_no, customer: pv.customer || '', dept: pv.dept, start_t: hm(s), end_t: hm(s + bk), auto: true, gap: 'ans', gapId: id, note: `Drive back to the office from ${pv.job_no} (${bk} min)` }] : []),
-            ...(g - bk - t2 > 0 ? [{ id: id + ':o', work_date: d, job_no: 'Office', customer: '', dept: 'O', start_t: hm(s + bk), end_t: hm(e - t2), auto: true, gap: 'ans', gapId: id, note: 'Office between jobs' }] : []),
-            ...(t2 > 0 ? [{ id, work_date: d, ...tr, start_t: hm(e - t2), end_t: hm(e), auto: true, gap: 'ans', gapId: id, note: `Drive from the office to ${nx.job_no} (${t2} min)` }] : [])];
-        }
-        const t = Math.max(0, Math.min(g, Math.round(+a.tr || 0)));
-        return [...(g - t > 0 ? [{ id: id + ':o', work_date: d, job_no: 'Office', customer: '', dept: 'O', start_t: hm(s), end_t: hm(e - t), auto: true, gap: 'ans', gapId: id, note: s === DAY_START ? 'Office from 8:00' : `Office (split: ${g - t} min office / ${t} min travel)` }] : []),
-          ...(t > 0 ? [{ id, work_date: d, ...tr, start_t: hm(e - t), end_t: hm(e), auto: true, gap: 'ans', gapId: id, note: s === DAY_START ? `Drive to ${nx.job_no} (${t} min)` : `Travel to ${nx.job_no} (split: ${t} min)` }] : [])];
-      };
+      const drive = (id, j, s, e, side, src, txt) => ({ id, work_date: d, job_no: j.job_no, customer: j.customer || '', dept: j.dept, start_t: hm(s), end_t: hm(e), auto: true, gapId: id, into: j.id, side, mins: e - s, src, note: txt });
+      const office = (id, s, e, note, gapId) => ({ id, work_date: d, job_no: 'Office', customer: '', dept: 'O', start_t: hm(s), end_t: hm(e), auto: true, gap: gapId ? 'ans' : '', gapId: gapId || '', note });
       if (jobs.length && jobs.length === rs.length) {
-        const f = jobs[0]; if (mins(f.start_t) - DAY_START >= 6) add.push(...gapRows('gap:' + d + ':0', DAY_START, mins(f.start_t), f, false));
-        let end = mins(f.end_t);
-        let pv = f; jobs.slice(1).forEach((j, i) => { const s = mins(j.start_t); const g = s - end;
-          if (g > 0) add.push(...gapRows((g <= AUTO_TRAVEL ? 'trv:' : 'gap:') + d + ':' + (i + 1), end, s, j, g <= AUTO_TRAVEL, pv));
+        const f = jobs[0]; const jx0 = { nj: f.job_no, nc: f.customer || '', pj: '', pc: '' };
+        // morning
+        const g0 = mins(f.start_t) - DAY_START, id0 = 'gap:' + d + ':0';
+        if (g0 >= 6) {
+          if (hasTravel(f)) add.push(office(id0 + ':o', DAY_START, mins(f.start_t), 'Office from 8:00'));
+          else { const a = ans(id0, 'out');
+            if (!a) add.push({ ...jx0, id: id0, work_date: d, job_no: 'Office', customer: '', dept: 'O', start_t: hm(DAY_START), end_t: hm(mins(f.start_t)), auto: true, gap: 'ask', gapStart: true, gapId: id0, flag: `How long was the drive to ${f.job_no}?`, note: 'Office from 8:00 - the drive comes off the end of it and goes on the job' });
+            else { const t = Math.max(0, Math.min(g0, Math.round(+a.tr || 0))); const e0 = mins(f.start_t);
+              if (g0 - t > 0) add.push(office(id0 + ':o', DAY_START, e0 - t, 'Office from 8:00'));
+              if (t > 0) add.push(drive(id0, f, e0 - t, e0, 'before', a.src, `incl. ${t} min drive to the job (${a.src === 'map' ? 'map time' : 'you'})`)); } }
+        }
+        // between jobs
+        let end = mins(f.end_t), pv = f;
+        jobs.slice(1).forEach((j, i) => { const s = mins(j.start_t); const g = s - end; const id = (g <= AUTO_TRAVEL ? 'trv:' : 'gap:') + d + ':' + (i + 1);
+          const jx = { nj: j.job_no, nc: j.customer || '', pj: pv.job_no, pc: pv.customer || '' };
+          if (g > 0 && g <= AUTO_TRAVEL) add.push(drive(id, j, end, s, 'before', 'auto', `incl. ${g} min drive from ${pv.job_no}`));
+          else if (g > 0) { const a = G[id] && G[id].t !== 'ask' ? G[id] : null;
+            if (!a) add.push({ ...jx, id, work_date: d, job_no: 'Gap', customer: `${g} min before ${j.job_no}`, dept: 'O', start_t: hm(end), end_t: hm(s), auto: true, gap: 'ask', gapId: id, flag: 'Travel, Office, a split, or back to the office? Pick below', note: `${g} min between jobs` });
+            else if (a.t === 'travel') add.push(drive(id, j, end, s, 'before', 'you', `incl. ${g} min drive from ${pv.job_no}`));
+            else if (a.t === 'office') add.push(office(id + ':o', end, s, 'Office between jobs (you picked Office)', id));
+            else if (a.t === 'office3') { const bk = Math.max(0, Math.min(g, Math.round(+a.back || 0))), t2 = Math.max(0, Math.min(g - bk, Math.round(+a.tr || 0)));
+              if (bk > 0) add.push(drive(id + ':b', pv, end, end + bk, 'after', 'you', `incl. ${bk} min drive back to the office`));
+              if (g - bk - t2 > 0) add.push(office(id + ':o', end + bk, s - t2, 'Office between jobs', id));
+              if (t2 > 0) add.push(drive(id, j, s - t2, s, 'before', 'you', `incl. ${t2} min drive from the office`)); }
+            else { const t = Math.max(0, Math.min(g, Math.round(+a.tr || 0)));
+              if (g - t > 0) add.push(office(id + ':o', end, s - t, `Office (split: ${g - t} min office / ${t} min drive)`, id));
+              if (t > 0) add.push(drive(id, j, s - t, s, 'before', 'you', `incl. ${t} min drive to the job`)); } }
           if (mins(j.end_t) >= end) pv = j; end = Math.max(end, mins(j.end_t)); });
+        // end of day: drive back from the last job
+        const idE = 'end:' + d;
+        if (!hasTravel(pv)) { const a = ans(idE, 'back');
+          if (!a) add.push({ nj: '', nc: '', pj: pv.job_no, pc: pv.customer || '', id: idE, work_date: d, job_no: pv.job_no, customer: pv.customer || '', dept: pv.dept, start_t: hm(end), end_t: hm(end + END_GUESS), auto: true, gap: 'ask', gapEnd: true, gapId: idE, flag: `How long was the drive back from ${pv.job_no}?`, note: `Showing ${END_GUESS} min until you answer` });
+          else { const t = Math.max(0, Math.round(+a.tr || 0)); if (t > 0) add.push(drive(idE, pv, end, end + t, 'after', a.src, `incl. ${t} min drive back (${a.src === 'map' ? 'map time' : 'you'})`)); } }
       }
       out.push(...add);
       const have = [...rs, ...add].reduce((a, e) => a + len(e), 0);
@@ -285,7 +307,7 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
       const last = rs.length ? Math.max(...[...rs, ...add].map(e => mins(e.end_t))) : null;
       const s = rs.length ? last : DAY_START; const e = Math.min(s + need, 24 * 60 - 1); if (e <= s) continue;
       out.push({ id: 'off:' + d, work_date: d, job_no: 'Office', customer: '', dept: 'O', start_t: hm(s), end_t: hm(e), auto: true,
-        note: rs.length ? `Office: ${OFFICE_DAY} h day minus ${(have / 60).toFixed(1)} h jobs + travel` : `Office: full ${OFFICE_DAY} h day (no HCP time)`,
+        note: rs.length ? `Office: ${OFFICE_DAY} h day minus ${(have / 60).toFixed(1)} h jobs + drives` : `Office: full ${OFFICE_DAY} h day (no HCP time)`,
         flag: rs.length ? '' : 'No Housecall Pro time this weekday - remove this Office row if Jacob was off' });
     }
     return out;
@@ -305,7 +327,8 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
     try { const { error } = await sb.rpc('board_merge', { p_owner: me.id, p_collection: 'board', p_doc: 'timesheet', p_patch: { from: v } }); if (error) throw error; } catch (e) {}
   }
   async function loadJobAddrs() {
-    if (S.jobAddr) return; S.jobAddr = { job: {}, cust: {} };
+    if (S.jobAddr) return; S.jobAddr = { job: {}, cust: {}, hcp: {} };
+    try { const { data } = await sb.from('board_docs').select('data').eq('collection', 'board').eq('doc_id', 'job_addresses').eq('owner_id', me.id).maybeSingle(); Object.assign(S.jobAddr.hcp, (data && data.data && data.data.jobs) || {}); } catch (e) {}
     try {
       const { data } = await sb.from('board_docs').select('data').eq('collection', 'customers').is('owner_id', null).limit(1000);
       (data || []).forEach(({ data: c }) => { try { if (!c || c.removed || !c.address) return; const a = String(c.address);
@@ -317,9 +340,10 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
       ((data && data.data && data.data.items) || []).forEach(x => { const a = x.site || x.address; if (a && (x.num || x.parent)) S.jobAddr.job[String(x.num || x.parent)] = S.jobAddr.job[String(x.num || x.parent)] || a; });
     } catch (e) {}
   }
-  const multiSite = (job, cust) => /-\d+$/.test(String(job || '')) || /sercon|refrigeration|ltd|inc\b|projects|construction|strata/i.test(String(cust || ''));
+  const multiSite = (job, cust) => !(S.jobAddr && S.jobAddr.hcp[String(job)]) && /-\d+$/.test(String(job || '')) || /sercon|refrigeration|ltd|inc\b|projects|construction|strata/i.test(String(cust || ''));
   function addrOf(job, cust) {
-    if (!S.jobAddr || multiSite(job, cust)) return '';
+    if (!S.jobAddr) return ''; if (S.jobAddr.hcp[String(job)]) return S.jobAddr.hcp[String(job)];   // Board Check's HCP job/site addresses win
+    if (multiSite(job, cust)) return '';
     return S.jobAddr.job[String(job)] || S.jobAddr.cust[String(cust || '').toLowerCase().trim()] || '';
   }
   const geoC = (() => { try { return JSON.parse(localStorage.getItem('ts_geo') || '{}'); } catch (e) { return {}; } })();
@@ -348,15 +372,18 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
       const na = addrOf(r.nj, r.nc), pa = r.pj ? addrOf(r.pj, r.pc) : '';
       const d = { from: S.fromAddr, na: !!na, multi: multiSite(r.nj, r.nc) };
       if (r.gapStart) d.out = S.fromAddr ? await driveMin(S.fromAddr, na) : null;
+      else if (r.gapEnd) { d.na = !!pa; d.multi = !pa && multiSite(r.pj, r.pc); d.back = S.fromAddr ? await driveMin(pa, S.fromAddr) : null; }
       else { d.direct = await driveMin(pa, na); if (S.fromAddr) { d.back = await driveMin(pa, S.fromAddr); d.out = await driveMin(S.fromAddr, na); } }
       S.drive[r.gapId] = d; changed = true; if (dead) return;
     }
-    if (changed && S.phase === 'res' && !body.querySelector('.gaps:not([hidden]) input:focus')) drawRes();
+    if (changed && S.phase === 'res' && !body.querySelector('.gaps:not([hidden]) input:focus')) { S.res = build(eff()); drawRes(); }
   }
   function driveHint(x) {
-    const d = (S.drive || {})[x.gapId]; if (!d) return S.fromAddr ? '<div class="note">Map: working out the drive…</div>' : '';
+    if (!S.fromAddr) return '<div class="note">Map: add where you work from (top of the sheet) to get drive times</div>';
+    const d = (S.drive || {})[x.gapId]; if (!d) return '<div class="note">Map: working out the drive…</div>';
+    if (x.gapEnd) return d.back ? `<div class="mapb">Map: about <b>${d.back} min</b> back to where you work <button class="btn" data-gapq="${esc(x.gapId)}|${d.back}">Use ${d.back} min</button></div>` : `<div class="note">Map: ${d.multi ? 'no suggestion - multi-site job, the HCP address is the company office' : d.na ? "couldn't find that route" : 'no address on file for this job yet'}</div>`;
     if (d.multi) return '<div class="note">Map: no suggestion - multi-site job, the HCP address is the company office</div>';
-    if (!d.na) return '<div class="note">Map: no address on file for this job</div>';
+    if (!d.na) return '<div class="note">Map: no address on file for this job yet</div>';
     if (x.gapStart) return d.out ? `<div class="mapb">Map: about <b>${d.out} min</b> from where you work <button class="btn" data-gapq="${esc(x.gapId)}|${d.out}">Use ${d.out} min</button></div>` : (S.fromAddr ? '<div class="note">Map: couldn\'t find that route</div>' : '');
     return `<div class="mapb">Map: ${d.direct ? `job to job about <b>${d.direct} min</b>` : ''}${d.back && d.out ? `${d.direct ? ' · ' : ''}via the office <b>${d.back} + ${d.out} min</b>` : ''}${d.direct ? ` <button class="btn" data-gapuse="${esc(x.gapId)}|${d.direct}">Travel ${d.direct} min, rest Office</button>` : ''}${d.back && d.out ? ` <button class="btn" data-gapuse3="${esc(x.gapId)}|${d.back}|${d.out}">Back to office ${d.back} + ${d.out}</button>` : ''}</div>`;
   }
@@ -430,8 +457,8 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
       const rs = rows.filter(x => x.date === d); const dh = rs.reduce((a, x) => a + rh(x.e - x.s), 0);
       return `<div class="tday"><span>${fmtD(d, { weekday: 'long', month: 'short', day: 'numeric' })}</span><span>${f1(dh)} h${dh > 10.0001 ? ' ⚠ over 10' : ''}</span></div>` + rs.map(x => {
         const tr = r.bank.filter(b => b.date === d && b.job === x.job && b.to === hm(x.e));
-        const notes = `${x.reason ? `<div class="note">✎ ${esc(x.reason)}</div>` : ''}${x.flag && !x.edited ? `<div class="flag">⚑ ${esc(x.flag)}</div>` : ''}${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}${x.gap === 'ask' && S.canEdit ? driveHint(x) : ''}${x.gap === 'ask' && x.gapStart && S.canEdit ? `<div class="gapb"><button class="btn" data-gap="${esc(x.gapId)}|office">No drive</button>${[10, 15, 20, 30, 45].map(n => `<button class="btn" data-gapq="${esc(x.gapId)}|${n}">${n} min</button>`).join('')}</div><div class="gaps"><label class="small">Other (minutes) <input inputmode="numeric" id="gsv-${esc(x.gapId)}" placeholder="e.g. 25"></label><button class="btn pri" data-gapok="${esc(x.gapId)}">OK</button></div>` : ''}${x.gap === 'ask' && !x.gapStart && S.canEdit ? `<div class="gapb"><button class="btn" data-gap="${esc(x.gapId)}|travel">Travel</button><button class="btn" data-gap="${esc(x.gapId)}|office">Office</button><button class="btn" data-gap="${esc(x.gapId)}|split">Split</button><button class="btn" data-gap="${esc(x.gapId)}|office3">Back to office</button></div><div class="gaps" id="g3-${esc(x.gapId)}" hidden><label class="small">Drive back to office (min) <input inputmode="numeric" id="g3b-${esc(x.gapId)}" value="${((S.drive || {})[x.gapId] || {}).back || 15}"></label><label class="small">Drive to next job (min) <input inputmode="numeric" id="g3t-${esc(x.gapId)}" value="${((S.drive || {})[x.gapId] || {}).out || 15}"></label><button class="btn pri" data-gap3ok="${esc(x.gapId)}">OK</button></div><div class="gaps" id="gs-${esc(x.gapId)}" hidden><label class="small">Minutes of travel (the rest is Office) <input inputmode="numeric" id="gsv-${esc(x.gapId)}" value="${((S.drive || {})[x.gapId] || {}).direct || 30}"></label><button class="btn pri" data-gapok="${esc(x.gapId)}">OK</button></div>` : ''}${x.gap === 'ans' && S.canEdit && !x.edited ? `<button class="gapc" data-gapreset="${esc(x.gapId)}">Change answer</button>` : ''}${tr.map(b => `<div class="trim">−${f1(b.hours)} h moved to the bank (ended ${t12(b.from)} → ${t12(b.to)})</div>`).join('')}`;
-        return `<div class="te"><div class="tm"><div class="tj"><b>${esc(x.job)}</b> · ${esc(x.customer)}</div><div class="tt">${x.sick ? `<span class="pill sk">${ic('🤒 ')}Sick day (paid)</span>` : `${t12(hm(x.s))} – ${t12(hm(x.e))} ${x.gap === 'ask' && !x.gapStart ? '<span class="pill gq">Travel or Office?</span>' : `<span class="pill ${x.dept}">${DEPT[x.dept]}</span>`}`}${x.drawn ? ' <span class="pill">banked</span>' : ''}${x.edited ? ' <span class="pill ed-p">edited</span>' : ''}</div></div><div class="th"><b>${f1(rh(x.e - x.s))}</b>${!x.drawn && S.canEdit ? `<button class="ed" data-edit="${esc(x.id)}" aria-label="Edit row">✎ Edit</button>` : ''}</div>${notes ? `<div class="tn">${notes}</div>` : ''}</div>`;
+        const notes = `${x.reason ? `<div class="note">✎ ${esc(x.reason)}</div>` : ''}${x.flag && !x.edited ? `<div class="flag">⚑ ${esc(x.flag)}</div>` : ''}${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}${x.gap === 'ask' && S.canEdit ? driveHint(x) : ''}${x.gap === 'ask' && (x.gapStart || x.gapEnd) && S.canEdit ? `<div class="gapb">${[10, 15, 20, 30, 45].map(n => `<button class="btn" data-gapq="${esc(x.gapId)}|${n}">${n} min</button>`).join('')}</div><div class="gaps"><label class="small">Other (minutes) <input inputmode="numeric" id="gsv-${esc(x.gapId)}" placeholder="e.g. 25"></label><button class="btn pri" data-gapok="${esc(x.gapId)}">OK</button></div>` : ''}${(x.drives || []).some(v => v.src !== 'auto') && S.canEdit ? `<div>${x.drives.filter(v => v.src !== 'auto').map(v => `<button class="gapc" data-gapask="${esc(v.gapId.replace(/:b$/, ''))}">Change the ${v.min} min drive ${v.side === 'before' ? 'to' : 'back from'} this job</button>`).join(' · ')}</div>` : ''}${x.gap === 'ask' && !x.gapStart && !x.gapEnd && S.canEdit ? `<div class="gapb"><button class="btn" data-gap="${esc(x.gapId)}|travel">Travel</button><button class="btn" data-gap="${esc(x.gapId)}|office">Office</button><button class="btn" data-gap="${esc(x.gapId)}|split">Split</button><button class="btn" data-gap="${esc(x.gapId)}|office3">Back to office</button></div><div class="gaps" id="g3-${esc(x.gapId)}" hidden><label class="small">Drive back to office (min) <input inputmode="numeric" id="g3b-${esc(x.gapId)}" value="${((S.drive || {})[x.gapId] || {}).back || 15}"></label><label class="small">Drive to next job (min) <input inputmode="numeric" id="g3t-${esc(x.gapId)}" value="${((S.drive || {})[x.gapId] || {}).out || 15}"></label><button class="btn pri" data-gap3ok="${esc(x.gapId)}">OK</button></div><div class="gaps" id="gs-${esc(x.gapId)}" hidden><label class="small">Minutes of travel (the rest is Office) <input inputmode="numeric" id="gsv-${esc(x.gapId)}" value="${((S.drive || {})[x.gapId] || {}).direct || 30}"></label><button class="btn pri" data-gapok="${esc(x.gapId)}">OK</button></div>` : ''}${x.gap === 'ans' && S.canEdit && !x.edited ? `<button class="gapc" data-gapreset="${esc(x.gapId)}">Change answer</button>` : ''}${tr.map(b => `<div class="trim">−${f1(b.hours)} h moved to the bank (ended ${t12(b.from)} → ${t12(b.to)})</div>`).join('')}`;
+        return `<div class="te"><div class="tm"><div class="tj"><b>${esc(x.job)}</b> · ${esc(x.customer)}</div><div class="tt">${x.sick ? `<span class="pill sk">${ic('🤒 ')}Sick day (paid)</span>` : `${t12(hm(x.s))} – ${t12(hm(x.e))} ${x.gap === 'ask' && !x.gapStart && !x.gapEnd ? '<span class="pill gq">Travel or Office?</span>' : `<span class="pill ${x.dept}">${DEPT[x.dept]}</span>`}`}${x.drawn ? ' <span class="pill">banked</span>' : ''}${x.edited ? ' <span class="pill ed-p">edited</span>' : ''}</div></div><div class="th"><b>${f1(rh(x.e - x.s))}</b>${!x.drawn && S.canEdit ? `<button class="ed" data-edit="${esc(x.id)}" aria-label="Edit row">✎ Edit</button>` : ''}</div>${notes ? `<div class="tn">${notes}</div>` : ''}</div>`;
       }).join('');
     }).join('')}</div>${S.canEdit ? '<div class="acts" style="margin-top:8px"><button class="btn" data-addrow>+ Add a row</button></div>' : ''}${(S.removed || []).length ? `<div class="small muted" style="margin-top:6px">Removed: ${S.removed.map(r => `${esc(r.job_no)} ${fmtD(r.work_date)} (${esc(r.reason)})`).join('; ')}</div>` : ''}`;
   }
@@ -815,6 +842,7 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
     const gu3 = e.target.closest('[data-gapuse3]'); if (gu3) { const [id, b, n] = gu3.dataset.gapuse3.split('|'); S.edits.gaps = S.edits.gaps || {}; S.edits.gaps[id] = { t: 'office3', back: +b, tr: +n }; return recompute(); }
     if (e.target.closest('[data-wfedit]')) { S.fromEdit = true; return drawRes(); }
     if (e.target.closest('[data-wfsave]')) { const v = (body.querySelector('#wfrom') || {}).value || ''; if (!v.trim()) return; S.fromEdit = false; S.drive = {}; saveFrom(v.trim()).then(() => { drawRes(); loadDrive(); }); return; }
+    const ga = e.target.closest('[data-gapask]'); if (ga) { S.edits.gaps = S.edits.gaps || {}; S.edits.gaps[ga.dataset.gapask] = { t: 'ask' }; return recompute(); }
     const gq = e.target.closest('[data-gapq]'); if (gq) { const [id, n] = gq.dataset.gapq.split('|'); S.edits.gaps = S.edits.gaps || {}; S.edits.gaps[id] = { t: 'split', tr: +n }; return recompute(); }
     const gk = e.target.closest('[data-gapok]'); if (gk) { const id = gk.dataset.gapok; const v = body.querySelector(`[id="gsv-${id}"]`); const n = Math.round(+(v && v.value) || 0); if (!(n >= 0)) return; S.edits.gaps = S.edits.gaps || {}; S.edits.gaps[id] = { t: 'split', tr: n }; return recompute(); }
     const gr = e.target.closest('[data-gapreset]'); if (gr) { if (S.edits.gaps) delete S.edits.gaps[gr.dataset.gapreset]; return recompute(); }
