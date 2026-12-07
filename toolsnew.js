@@ -155,7 +155,7 @@ export function mountToolsNew(host, db, extra) {
  if (tool === 'timesheets') {
   let off = null, gone = false;
   R0.innerHTML = '<div style="padding:12px;color:var(--muted)">Loading timesheets…</div>';
-  import('./timesheets.js?v=22').then(m => { if (!gone) off = m.mountTimesheets(R0, { ...(extra || {}), look: 'new', css: TS_CSS }); }).catch(e => { R0.textContent = "Couldn't load Timesheets (" + e.message + '). Reload the page.'; });
+  import('./timesheets.js?v=23').then(m => { if (!gone) off = m.mountTimesheets(R0, { ...(extra || {}), look: 'new', css: TS_CSS }); }).catch(e => { R0.textContent = "Couldn't load Timesheets (" + e.message + '). Reload the page.'; });
   return () => { gone = true; if (off) off(); else R0.innerHTML = ''; };
  }
  R0.innerHTML = `<style>${BASE}</style><div class="k" id="k"><div id="tv"></div></div>`;
