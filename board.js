@@ -1,3 +1,4 @@
+// v1.10 2026-12-07 (Jacob): hours bar (worked / left before 80 / pace) + timesheet-due reminder on top of Jacob's Today.
 // v1.09.1 2026-12-07 (Jacob): Maintenance tile + Claude did button show right away (empty until Board Check writes board/maintenance).
 // v1.09 2026-12-07 (Jacob): Maintenance tile (replaces Claude did - now a small button) + Call backs sheet with Called back / Spam on Jacob's board.
 // v1.08 2026-12-07 (Jacob): Close-outs sheet always shows the 8 step chips (grey until the Closeout run fills them).
@@ -617,7 +618,7 @@ var NLI={mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 
 function nlBrief(d){if(d)nlBriefD=d;const el=R.getElementById("nlToday");if(!el||!NL())return;nlSchedRender();
  const {T,rest}=nlTiles();
  const pipes="";   /* v0.55: pipelines moved to their own Pipeline tab */
- el.innerHTML=(NLJ?NJTCSS+NJMTCSS+`<div class="njcd"><button data-nltile="log">${nji2("spark")}Claude did <b>${njLog().filter(e=>njToday(e.at)).length}</b></button></div>`:"")+`<div class="nltiles">${T.map(t=>`<button class="nlt ${t.n?"":"zero"}" data-nltile="${t.k}" style="--tc:${t.tc}"><span class="th"><span class="ti"><svg viewBox="0 0 24 24">${NLI[t.ic]||""}</svg></span><span class="tl">${esc(t.l)}</span></span><span class="tn">${t.n}${t.u?`<small>${esc(t.u)}</small>`:""}</span><span class="tp">${esc(t.p||"")}</span>${t.ch?`<span class="tch">${t.ch.map(([l,c])=>`<i style="--c:${c||"var(--muted)"}">${esc(l)}</i>`).join("")}</span>`:""}${t.pr?`<span class="tpr">${t.pr.map(d=>`<i class="${d?"d":""}"></i>`).join("")}</span>`:""}</button>`).join("")}</div>${pipes}`;
+ el.innerHTML=(NLJ?NJTCSS+NJMTCSS+NJHRCSS+njHoursBar()+`<div class="njcd"><button data-nltile="log">${nji2("spark")}Claude did <b>${njLog().filter(e=>njToday(e.at)).length}</b></button></div>`:"")+`<div class="nltiles">${T.map(t=>`<button class="nlt ${t.n?"":"zero"}" data-nltile="${t.k}" style="--tc:${t.tc}"><span class="th"><span class="ti"><svg viewBox="0 0 24 24">${NLI[t.ic]||""}</svg></span><span class="tl">${esc(t.l)}</span></span><span class="tn">${t.n}${t.u?`<small>${esc(t.u)}</small>`:""}</span><span class="tp">${esc(t.p||"")}</span>${t.ch?`<span class="tch">${t.ch.map(([l,c])=>`<i style="--c:${c||"var(--muted)"}">${esc(l)}</i>`).join("")}</span>`:""}${t.pr?`<span class="tpr">${t.pr.map(d=>`<i class="${d?"d":""}"></i>`).join("")}</span>`:""}</button>`).join("")}</div>${pipes}`;
  if(nlKind==="tile")nlSheet();}
 var nlBriefRows=[];
 /* v0.93 (Calvin 2026-12-03): brief-tile rows (Installs & orders, Schedule, Calls & messages...) link to the board card they are about - job/estimate # first (exact ref, then title/job/id/summary), then "First Last" or "First (Org)" in a card title; a follow-on line starting with the same first name inherits the card above. Archive cards never match. */
@@ -775,6 +776,36 @@ const NJMTCSS=`<style>.njs2 .stages{display:grid;grid-template-columns:repeat(5,
 .njs2 .cbacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 11px 11px}.njs2 .cbacts>*{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--line);border-radius:9px;padding:7px 2px;font:inherit;font-size:11.5px;font-weight:700;background:var(--bg);color:var(--ink);cursor:pointer;text-align:center;text-decoration:none}
 .njs2 .cbacts .nji{color:var(--accent)}.njs2 .cbacts .sp .nji{color:var(--hot)}
 .njcd{display:flex;justify-content:flex-end;margin:-4px 0 8px}.njcd button{font:inherit;display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--muted);background:var(--surface);cursor:pointer}.njcd b{color:#6b4fc4}.njcd .nji{width:14px;height:14px;color:#6b4fc4}</style>`;
+
+/* v1.10 (Jacob 2026-12-07): HOURS BAR on top of Jacob's Today - hours this pay period counted like the timesheet (each weekday at least 8 h of
+   HCP job time + Office; longer days count their real job time), hours left before 80, pace at 8 h days, and the timesheet-due reminder
+   (due the Monday after the period ends; orange on the day, red when late, gone once the sheet is filed). */
+var njHr=null,njHrAt=0;
+async function njHours(){if(!opts.sb||!opts.me||Date.now()-njHrAt<5*60e3)return;njHrAt=Date.now();const sb=opts.sb,me=opts.me.id;
+ try{const today=njIso(new Date());const {data:P}=await sb.from('pay_periods').select('*').order('start_date');if(!P)return;
+  const cur=P.find(p=>p.start_date<=today&&p.end_date>=today)||null;const prev=[...P].reverse().find(p=>p.end_date<today)||null;
+  const due=p=>{if(!p)return "";const d=new Date(p.end_date+"T12:00:00");do d.setDate(d.getDate()+1);while(d.getDay()!==1);return njIso(d)};
+  let worked=0,left=0,proj=0,days=[];if(cur){const {data:E}=await sb.from('time_entries').select('work_date,start_t,end_t').eq('person_id',me).gte('work_date',cur.start_date).lte('work_date',cur.end_date);
+   const m=s=>{const [h,mm]=String(s||"0:0").split(':').map(Number);return h*60+(mm||0)};const by={};(E||[]).forEach(e=>{const l=m(e.end_t)-m(e.start_t);if(l>0)by[e.work_date]=(by[e.work_date]||0)+l});
+   const now=new Date(),nm=now.getHours()*60+now.getMinutes();let rest=0;
+   for(let d=new Date(cur.start_date+"T12:00:00");njIso(d)<=cur.end_date;d.setDate(d.getDate()+1)){const k=njIso(d),wd=d.getDay();const job=(by[k]||0)/60;
+    if(k<today){worked+=wd%6?Math.max(8,job):job}else if(k===today){worked+=wd%6?Math.max(job,Math.max(0,Math.min(8,(nm-480)/60))):job;if(wd%6)rest+=Math.max(0,8-Math.max(job,Math.max(0,Math.min(8,(nm-480)/60))))}else if(wd%6)rest+=8}
+   proj=Math.round((worked+rest)*10)/10;worked=Math.round(worked*10)/10;left=Math.round((80-worked)*10)/10}
+  let filed=null;if(prev){const {data:S}=await sb.from('timesheets').select('status').eq('person_id',me).eq('period_start',prev.start_date).maybeSingle();filed=!!(S&&S.status==='filed')}
+  njHr={cur,prev,worked,left,proj,dueDate:due(prev),filed};if(NL())nlBrief()}catch(e){}}
+function njHoursBar(){if(!NLJ)return "";if(!njHr){njHours();return ""}setTimeout(njHours,0);const h=njHr,today=njIso(new Date());const f=s=>new Date(s+"T12:00:00").toLocaleDateString("en-CA",{month:"short",day:"numeric"});
+ const late=h.prev&&!h.filed&&h.dueDate<today,dueNow=h.prev&&!h.filed&&h.dueDate===today;
+ const rem=h.prev&&!h.filed&&(dueNow||late)?`<div class="njdue ${late?"late":""}"><b>${late?"Timesheet late":"Timesheet due today"}</b> · ${f(h.prev.start_date)} – ${f(h.prev.end_date)}${late?" was due "+f(h.dueDate):""}<a href="#/tools/timesheets">Do it now →</a></div>`:"";
+ if(!h.cur)return rem;const pct=Math.min(100,h.worked/80*100),over=h.proj>80.05,c=h.left<=0?"var(--hot)":over?"var(--warn)":"var(--ok)";
+ return rem+`<div class="njhr" style="--c:${c}"><div class="njhr1"><span>Pay period ${esc(f(h.cur.start_date))} – ${esc(f(h.cur.end_date))}</span><b>${h.worked.toFixed(1)} h worked</b><span class="lf">${h.left>0?h.left.toFixed(1)+" h left before 80":"over 80 by "+(-h.left).toFixed(1)+" h - goes to your bank"}</span></div>
+ <div class="njhrb"><i style="width:${pct}%"></i><s style="left:${Math.min(100,h.proj/80*100)}%" title="At 8 h days you finish here"></s></div>
+ <div class="njhr2">${over?`At 8 h days you'd finish at <b>${h.proj.toFixed(1)} h</b> - ${(h.proj-80).toFixed(1)} h over. Ease off or plan a shorter day.`:`At 8 h days you finish at ${h.proj.toFixed(1)} h · room for ${(80-h.proj).toFixed(1)} h extra`} · sheet due ${esc(f((()=>{const d=new Date(h.cur.end_date+"T12:00:00");do d.setDate(d.getDate()+1);while(d.getDay()!==1);return njIso(d)})()))}</div></div>`}
+const NJHRCSS=`<style>.njhr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--surface)}.njhr1{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.njhr1 b{font-size:17px;color:var(--ink);font-weight:900}.njhr1 .lf{margin-left:auto;font-weight:900;color:var(--c)}
+.njhrb{position:relative;height:8px;border-radius:5px;background:color-mix(in srgb,var(--line) 70%,transparent);margin:7px 0 6px;overflow:visible}.njhrb i{display:block;height:100%;border-radius:5px;background:var(--c)}
+.njhrb s{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink);opacity:.45}.njhr2{font-size:12px;color:var(--muted)}.njhr2 b{color:var(--warn)}
+.njdue{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:color-mix(in srgb,var(--brand2,#D9772E) 14%,var(--surface));border:1.5px solid var(--brand2,#D9772E);font-size:13px}
+.njdue b{color:var(--brand2,#D9772E)}.njdue.late{background:color-mix(in srgb,var(--hot) 12%,var(--surface));border-color:var(--hot)}.njdue.late b{color:var(--hot)}.njdue a{margin-left:auto;font-weight:900;color:var(--accent);text-decoration:none}</style>`;
 
 function njTiles(T){const by=k=>T.findIndex(t=>t.k===k);
  const nd=njNeeds(),nT=nd.filter(x=>x.today).length;const i1=by("needs");if(i1>=0)T[i1]={k:"needs",l:"Needs you",ic:"alert",tc:"var(--hot)",n:nd.length,u:"to do",p:nd.length?"Next: "+nd[0].verb.toLowerCase()+" "+nd[0].title:"Nothing for you right now",ch:nd.length?[[nT+" today","var(--hot)"],[(nd.length-nT)+" later",""]]:null,nj:1};
