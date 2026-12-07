@@ -1,4 +1,4 @@
-// Homestar HQ - Timesheets (v27 2026-12-07 Jacob: office<->job drive is the same both ways - one answer (or the morning map time) covers the drive back too; v26 2026-12-07: map lookup retries addresses without unit # and postal code; v25 2026-12-07 Jacob: always a drive to AND from jobs; drives merge into the job's own row; map times used automatically, asked only when there's no map time; Board Check's board/job_addresses (HCP job + site addresses) used first; v24 2026-12-07: job-address lookup skips Customers fields that aren't lists (one bad record stopped the whole lookup); v23 2026-12-07 Jacob: map drive-time suggestions - one saved 'Working from' address + job addresses from Customers / schedule, OpenStreetMap route, 'Use N min' buttons; v22 2026-12-07 Jacob: a long gap between jobs can be 'Back to office' = drive back (charged to the job he left) + Office + drive out (charged to the next job); v21 2026-12-07 Jacob: before the first job = Office from 8:00, then he's asked only how long the drive to the job was (No drive / 10-45 min / other) - the drive comes off the end of the Office row; v20 2026-12-07 Jacob: his day starts 8:00; gap before the first job is always asked, gaps between jobs <=30 min = auto Travel to the next job, >30 min asked (Travel / Office / Split); Office still tops the day up to 8 h after the last job; Send waits until every gap is answered; v19 2026-11-25 Jacob: optional New-layout look - mountTimesheets(root,{...,look:'new',css}) adds the New header/CSS, Pay dates label, no emoji, bank + sick side by side; logic unchanged; v13 2026-11-24: SICK DAYS - a row can be 'Pay as: Sick day (paid)' (Sick column in the Excel, not dept/regular hours, note in the Notes column); BC 5 paid sick days per calendar year counter; Banked hours tab = 'Bank & sick days' with an Everyone-style person picker, bank + sick sections; edit reasons now print in the Excel Notes column (Calvin); v12 2026-11-24: History has an Everyone / per-person filter (Calvin); v11 2026-11-23: Jacob's 8 h day - every weekday is topped up to 8 h with an Office row (8 h minus field time; a weekday with no HCP time gets a flagged 8 h Office row to remove if he was off); v10 2026-11-21: Excel EMPLOYEE box = the person's HQ name (was always the template's Calvin Windsor) - server ts-file + this fallback (Calvin); v9 2026-11-21: History flag / to-look-at chips open a quick dialog; new Payroll dates tab (Calvin); v8 2026-11-21: History = clickable list (pay period, Filed tag, warnings/flags); tap opens a preview of every row and hours, with Edit & re-file, Excel and Delete inside (Calvin); v7 2026-11-21: freshness check before Generate; v6 2026-11-21: owner Delete in History (ts-file delete); v5 2026-11-21: server filing via Edge Function ts-file, no Microsoft sign-in; phone row list; v4 2026-11-20: edit & re-file as REVISED, verification column; v3: manual row edits with reasons, banked-hours drill-down + owner bank adjust; v2: instant filing via Microsoft Graph; v1 same day, Calvin). mountTimesheets(root, {sb, me, people})
+// Homestar HQ - Timesheets (v28 2026-12-07 Jacob: calendar review + day editor + 'Needs your help' list (mockups/timesheet-calendar-mock.html), Jacob's sheets only; v27 2026-12-07 Jacob: office<->job drive is the same both ways - one answer (or the morning map time) covers the drive back too; v26 2026-12-07: map lookup retries addresses without unit # and postal code; v25 2026-12-07 Jacob: always a drive to AND from jobs; drives merge into the job's own row; map times used automatically, asked only when there's no map time; Board Check's board/job_addresses (HCP job + site addresses) used first; v24 2026-12-07: job-address lookup skips Customers fields that aren't lists (one bad record stopped the whole lookup); v23 2026-12-07 Jacob: map drive-time suggestions - one saved 'Working from' address + job addresses from Customers / schedule, OpenStreetMap route, 'Use N min' buttons; v22 2026-12-07 Jacob: a long gap between jobs can be 'Back to office' = drive back (charged to the job he left) + Office + drive out (charged to the next job); v21 2026-12-07 Jacob: before the first job = Office from 8:00, then he's asked only how long the drive to the job was (No drive / 10-45 min / other) - the drive comes off the end of the Office row; v20 2026-12-07 Jacob: his day starts 8:00; gap before the first job is always asked, gaps between jobs <=30 min = auto Travel to the next job, >30 min asked (Travel / Office / Split); Office still tops the day up to 8 h after the last job; Send waits until every gap is answered; v19 2026-11-25 Jacob: optional New-layout look - mountTimesheets(root,{...,look:'new',css}) adds the New header/CSS, Pay dates label, no emoji, bank + sick side by side; logic unchanged; v13 2026-11-24: SICK DAYS - a row can be 'Pay as: Sick day (paid)' (Sick column in the Excel, not dept/regular hours, note in the Notes column); BC 5 paid sick days per calendar year counter; Banked hours tab = 'Bank & sick days' with an Everyone-style person picker, bank + sick sections; edit reasons now print in the Excel Notes column (Calvin); v12 2026-11-24: History has an Everyone / per-person filter (Calvin); v11 2026-11-23: Jacob's 8 h day - every weekday is topped up to 8 h with an Office row (8 h minus field time; a weekday with no HCP time gets a flagged 8 h Office row to remove if he was off); v10 2026-11-21: Excel EMPLOYEE box = the person's HQ name (was always the template's Calvin Windsor) - server ts-file + this fallback (Calvin); v9 2026-11-21: History flag / to-look-at chips open a quick dialog; new Payroll dates tab (Calvin); v8 2026-11-21: History = clickable list (pay period, Filed tag, warnings/flags); tap opens a preview of every row and hours, with Edit & re-file, Excel and Delete inside (Calvin); v7 2026-11-21: freshness check before Generate; v6 2026-11-21: owner Delete in History (ts-file delete); v5 2026-11-21: server filing via Edge Function ts-file, no Microsoft sign-in; phone row list; v4 2026-11-20: edit & re-file as REVISED, verification column; v3: manual row edits with reasons, banked-hours drill-down + owner bank adjust; v2: instant filing via Microsoft Graph; v1 same day, Calvin). mountTimesheets(root, {sb, me, people})
 // Data: time_entries (HCP time, synced by Claude), pay_periods, timesheets (sent/filed), bank_ledger (banked hours vault), sick_leave (paid sick days, kept in step with sheets by a DB trigger).
 const SICK_DAYS = 5;   // BC ESA s.49.1: 5 paid sick days per calendar year (after 90 days), no carry-over
 // Rules (Timesheets\00 TIMESHEETS README.md): start = first of On my way / Time started; each row rounds to 0.1 h (Excel ROUND half up);
@@ -87,6 +87,31 @@ tr.day td .dh{float:right}
 .pill.sk{background:#ffe0e0;color:#9c1f1f}.pill.I{background:#dbe7ff;color:#123e9c}.pill.S{background:#ffe9d2;color:#8a4500}.pill.M{background:#d9f3e6;color:#1d6b45}.pill.O{background:#e9e4ff;color:#4b3aa6}
 .flag{color:var(--warn);font-size:12.5px;margin-top:2px}.note{color:var(--muted);font-size:12.5px;margin-top:2px}
 .trim{color:var(--hot);font-size:12.5px}
+.cal-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin:10px 0 4px}.cal-leg span{display:inline-flex;gap:5px;align-items:center}.cal-leg i{width:14px;height:10px;border-radius:3px;display:inline-block}
+.cal-leg .lo{background:color-mix(in srgb,#7c6bd6 25%,var(--surface));border:1px solid #7c6bd6}.cal-leg .ld{background:repeating-linear-gradient(135deg,#9bb 0 3px,#dee 3px 6px)}.cal-leg .la{background:#fff7d6;border:1.5px dashed #c7930f}.cal-leg .lb{border:1px dashed var(--hot)}
+.cal-wk{margin-top:10px}.cal-wh{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin:6px 2px}
+.cal-sc{overflow-x:auto;-webkit-overflow-scrolling:touch}.cal{display:grid;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);min-width:max-content;width:100%}
+.cal-h0{border-bottom:1px solid var(--line)}.cal-h{padding:7px 6px;border-bottom:1px solid var(--line);border-left:1px solid var(--line);font-size:12px;font-weight:800;cursor:pointer;display:flex;justify-content:space-between;gap:4px;align-items:center;flex-wrap:wrap}
+.cal-h small{color:var(--muted);font-weight:700}.cal-h.need{background:#fff4cc;border-bottom:2px solid #c7930f;color:#3d2c00}.cal-h .hb{font-size:10.5px;background:#c7930f;color:#fff;border-radius:999px;padding:1px 7px}.cal-h .ov{font-size:10.5px;color:var(--hot)}
+.cal-t{position:relative;border-right:1px solid var(--line)}.cal-t div{position:absolute;right:4px;font-size:10px;color:var(--muted);transform:translateY(-50%)}
+.cal-d{position:relative;border-left:1px solid var(--line);cursor:pointer}.cal-d.need{box-shadow:inset 0 0 0 2px rgba(199,147,15,.55);background:rgba(255,244,204,.35)}.cal-d:hover{background:color-mix(in srgb,var(--brand) 5%,transparent)}
+.cal-d .hl{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--line) 70%,transparent)}.cal-d .hl.d8{border-top:1.5px solid color-mix(in srgb,var(--brand) 45%,transparent)}
+.cb{position:absolute;left:3px;right:3px;border-radius:6px;padding:2px 5px;font-size:10.5px;font-weight:700;color:#fff;overflow:hidden;line-height:1.2;background:var(--c)}.cb span{position:relative}.cb small{display:block;font-weight:400;position:relative}
+.cb .dv{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 5px,rgba(255,255,255,.15) 5px 10px)}
+.cb.off{background:color-mix(in srgb,var(--c) 22%,var(--surface));color:var(--ink);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}.cb.ask{background:#fff7d6;color:#7a5600;border:1.5px dashed #c7930f}.cb.bk{background:repeating-linear-gradient(135deg,rgba(217,83,79,.18) 0 4px,transparent 4px 8px);border:1px dashed var(--hot);color:var(--hot)}
+.cal-help{margin-top:14px;border:1.5px solid #e6c35c;border-radius:14px;background:#fffbea;padding:12px;color:#3d2c00}.cal-help h4{margin:0 0 2px;font-size:15px;color:#7a5600}.cal-help .muted{color:#7a6a40}
+.cal-hr{display:flex;gap:10px;align-items:center;border:1px solid #ecd9a0;border-radius:10px;padding:8px 11px;margin-top:7px;background:#fff;cursor:pointer}.cal-hr b{min-width:96px}.cal-hr ul{margin:0;padding-left:16px;flex:1;font-size:12.5px}.cal-hr li{border:0!important;padding:0!important;margin:0 0 2px!important;background:none!important;display:list-item!important;box-shadow:none!important;min-height:0!important}.cal-hr li.bl{font-weight:700}.cal-hr span{font-weight:800;color:#1f7fa8;font-size:12.5px}
+.cal-ok{margin-top:14px;border:1.5px solid var(--ok);border-radius:14px;padding:12px;color:var(--ok);font-weight:800}
+.sheet.dayed{max-width:800px;max-height:92vh;overflow:auto}.dh2{display:flex;gap:10px;align-items:flex-start}.dh2 h3{margin:0}.dh2 .btn{margin:0 0 0 auto;min-height:34px;padding:4px 10px}
+.dstrip{position:relative;height:34px;border:1px solid var(--line);border-radius:8px;margin:12px 0 2px;overflow:hidden}.dstrip i{position:absolute;top:3px;bottom:3px;border-radius:5px;background:var(--c);color:#fff;font-size:10px;font-weight:700;font-style:normal;padding:2px 4px;overflow:hidden;white-space:nowrap}
+.dstrip i.o{background:color-mix(in srgb,#7c6bd6 22%,var(--surface));color:var(--ink);border:1px solid #b9aef0}.dstrip i.d{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 55%,transparent) 0 5px,color-mix(in srgb,var(--c) 25%,transparent) 5px 10px);color:var(--ink)}.dstrip i.q{background:#fff7d6;border:1.5px dashed #c7930f}
+.dtick{position:relative;height:14px;font-size:10px;color:var(--muted)}.dtick span{position:absolute;transform:translateX(-50%)}
+.dq{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.dq button{font:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--bg);color:var(--ink);cursor:pointer}
+.dtab{overflow-x:auto}.dtab table{min-width:600px}.dtab th{font-size:11px}.dtab td{vertical-align:middle;padding:5px}.dtab input,.dtab select{font:inherit;font-size:13px;padding:6px 7px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);width:100%}
+.dtab tr.q td{background:#fffbea}.dhrs{font-weight:800;text-align:right;white-space:nowrap}.ddel{font:inherit;border:0;background:none;color:var(--hot);font-weight:800;cursor:pointer;font-size:15px}
+.dmin{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:4px}.dmin button{font:inherit;font-size:11px;font-weight:700;border:1px solid #c7930f;color:#7a5600;border-radius:6px;padding:2px 7px;background:#fff;cursor:pointer}.dmin input{width:62px!important;padding:3px 6px!important;font-size:12px!important}.dmin span{font-size:11px;color:var(--muted)}
+.dfoot{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}.dfoot b{font-size:17px;margin-right:4px}.dfoot input{flex:1;min-width:200px;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.dfoot .btn{margin-top:0}
+
 .mapb{margin-top:6px;font-size:12.5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.mapb .btn{margin-top:0;min-height:30px;padding:4px 10px;font-size:12.5px}.pill.gq{background:#fff1c2;color:#7a5600}.gapb{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.gapb .btn{margin-top:0;min-height:34px;padding:6px 14px}.gaps[hidden]{display:none}.gaps{display:flex;gap:8px;align-items:flex-end;margin-top:6px;flex-wrap:wrap}.gaps input{width:70px;margin-left:6px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.gaps .btn{margin-top:0;min-height:34px}.gapc{margin-top:4px;font:inherit;font-size:12px;font-weight:700;color:var(--brand);background:none;border:0;padding:0;cursor:pointer}
 .warn{border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:10px;padding:10px 12px;margin:10px 0}
 .good{border:1px solid var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);border-radius:10px;padding:10px 12px;margin:10px 0}
@@ -226,7 +251,7 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
     if (q.error) { S.phase = 'pick'; S.err = "Couldn't read the time entries: " + q.error.message; return draw(); }
     const { data: sy } = await sb.from('time_entries').select('synced_at').eq('person_id', S.person).order('synced_at', { ascending: false }).limit(1);
     S.synced = sy && sy[0] ? sy[0].synced_at : null;
-    S.removed = []; S.entries = q.data || []; S.edits = { upd: {}, del: [], add: [], gaps: {} }; S.res = build(eff()); S.draw = null; S.noDraw = false; S.phase = 'res'; S.drive = {}; loadDrive();
+    S.removed = []; S.entries = q.data || []; S.edits = { upd: {}, del: [], add: [], gaps: {}, days: {} }; S.res = build(eff()); S.draw = null; S.noDraw = false; S.phase = 'res'; S.drive = {}; loadDrive();
     body.innerHTML = `<div class="card load"><div class="done">✅</div><div class="steps">Timesheet ready</div></div>`;
     setTimeout(() => { if (!dead) draw(); }, 900);
   }
@@ -240,7 +265,9 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
       if (!tg) { extra.push(r); return; }
       if (r.side === 'before') tg.start_t = r.start_t; else tg.end_t = r.end_t;
       tg.note = (tg.note ? tg.note + ' | ' : '') + r.note; tg.drives = [...(tg.drives || []), { gapId: r.gapId, min: r.mins, side: r.side, src: r.src }]; });
-    return [...rows, ...extra];
+    let out = [...rows, ...extra]; const DO = E.days || {};   // v28: a day saved in the day editor replaces that whole day
+    Object.entries(DO).forEach(([d, list]) => { out = out.filter(r => r.work_date !== d).concat(list.map((r, i) => ({ ...r, id: 'day:' + d + ':' + i, work_date: d, edited: true, manual: true }))); });
+    return out;
   }
   // Calvin 2026-11-23: Jacob works 8 h a day, 5 days a week; whatever isn't field time is Office.
   // v20 2026-12-07 (Jacob): his day starts at 8:00. Office runs from 8:00 until the first job - but that start gap is ALWAYS asked
@@ -403,6 +430,111 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
       : `<div class="small muted" style="margin-top:6px">Working from: <b>${esc(S.fromAddr)}</b> <button class="gapc" data-wfedit>Change</button></div>`;
   }
   function setGap(id, a) { S.edits.gaps = S.edits.gaps || {}; const r = ((S.res && S.res.rows) || []).find(x => x.gapId === id) || {}; S.edits.gaps[id] = { ...a, nj: r.nj || '', pj: r.pj || '' }; }
+  // ---------- v28 2026-12-07 (Jacob): CALENDAR REVIEW (mockups/timesheet-calendar-mock.html) - Jacob's sheets only ----------
+  // After Generate the 2 weeks show as a calendar (weekday columns, 5 AM-7 PM, 8:00 line); days that need help are yellow with 'N to fix';
+  // 'Needs your help' under it; tapping a day (or its line) opens the DAY EDITOR: every row editable (start, end, type, job), add / remove rows,
+  // quick Whole day Office / I was off / Sick day / Fill gaps with Office, drive minutes (quick buttons or any number). Answering only drive
+  // questions keeps the automation (same as the drive buttons); any other change saves the whole day as edited rows (S.edits.days[date]) with a reason.
+  const isJ = () => { const who = people.find(x => x.id === S.person) || {}; return /^jacob\b/i.test(String(who.name || '')) || String(who.email || '').toLowerCase() === 'office@homestarhvac.ca'; };
+  const CC = { I: '#2f6fd6', S: '#d9772e', M: '#2f9e62', O: '#7c6bd6' };
+  const dayRows = (d) => finalRows().filter(r => r.date === d).sort((a, b) => a.s - b.s);
+  const dayH = (d) => dayRows(d).reduce((a, r) => a + rh(r.e - r.s), 0);
+  function needs(d) { const R = dayRows(d), o = [];
+    R.forEach(r => { if (r.gap === 'ask') o.push({ b: 1, t: r.gapStart ? `How long was the drive to ${r.nj}?` : r.gapEnd ? `How long was the drive back from ${r.pj}?` : `${r.e - r.s} min between jobs - drive, office or both?` });
+      if (r.flag && !r.edited && /No Housecall Pro time/.test(r.flag)) o.push({ t: 'No HCP time - Office day, off or sick?' }); });
+    if (dayH(d) > 10.0001) o.push({ t: `Over 10 h (${f1(dayH(d))} h) - check the times` }); return o; }
+  function calView() {
+    const p = P(); const all = []; for (let d = p.start_date; d <= p.end_date; d = addDays(d, 1)) all.push(d);
+    const days = all.filter(d => { const w = D(d).getDay(); return (w && w < 6) || dayRows(d).length; });
+    const R = finalRows(); const t0 = Math.min(300, ...R.map(r => r.s)), t1 = Math.max(1140, ...R.map(r => r.e)); const PX = 0.62, H = (t1 - t0) * PX;
+    const weeks = []; days.forEach(d => { const k = addDays(d, -((D(d).getDay() + 6) % 7)); let w = weeks.find(x => x.k === k); if (!w) weeks.push(w = { k, d: [] }); w.d.push(d); });
+    const hrs = [6, 8, 10, 12, 14, 16, 18].filter(h => h * 60 >= t0 && h * 60 <= t1);
+    const blk = (x) => { const top = (x.s - t0) * PX, ht = Math.max(3, (x.e - x.s) * PX); const c = CC[x.dept] || CC.O;
+      if (x.gap === 'ask') return `<div class="cb ask" style="top:${top}px;height:${ht}px">${ht > 14 ? (x.gapStart ? 'Office · drive?' : x.gapEnd ? 'drive back?' : 'drive / office?') : ''}</div>`;
+      if (x.sick) return `<div class="cb off" style="--c:#d9534f;top:${top}px;height:${ht}px">${ht > 14 ? 'Sick day' : ''}</div>`;
+      const dv = (x.drives || []).map(v => { const s = v.side === 'before' ? x.s : x.e - v.min; return `<i class="dv" style="top:${(s - x.s) * PX}px;height:${v.min * PX}px"></i>`; }).join('');
+      return `<div class="cb ${x.dept === 'O' ? 'off' : ''}" style="--c:${c};top:${top}px;height:${ht}px">${dv}<span>${ht > 14 ? esc(x.job === 'Office' ? 'Office' : x.job + ' ' + (x.customer || '')) : ''}</span>${ht > 30 && x.flag && !x.edited ? '<small>no HCP time</small>' : ''}</div>`; };
+    const bankB = (d) => (S.res.bank || []).filter(b => b.date === d).map(b => `<div class="cb bk" style="top:${(mins(b.to) - t0) * PX}px;height:${Math.max(3, (mins(b.from) - mins(b.to)) * PX)}px">${(mins(b.from) - mins(b.to)) * PX > 14 ? 'to bank' : ''}</div>`).join('');
+    const help = days.map(d => [d, needs(d)]).filter(x => x[1].length); const nb = help.reduce((a, x) => a + x[1].filter(y => y.b).length, 0);
+    return `<div class="cal-leg"><span><i style="background:${CC.I}"></i>Install</span><span><i style="background:${CC.S}"></i>Service</span><span><i style="background:${CC.M}"></i>Maintenance</span><span><i class="lo"></i>Office</span><span><i class="ld"></i>Drive (part of the job)</span><span><i class="la"></i>Needs an answer</span><span><i class="lb"></i>Over 80 h → bank</span></div>
+    ${weeks.map((w, wi) => `<div class="cal-wk"><div class="cal-wh"><span>Week ${wi + 1}</span><span>${f1(w.d.reduce((a, d) => a + dayH(d), 0))} h</span></div><div class="cal-sc"><div class="cal" style="grid-template-columns:40px repeat(${w.d.length},minmax(96px,1fr))"><div class="cal-h0"></div>
+      ${w.d.map(d => { const n = needs(d), h = dayH(d); return `<div class="cal-h${n.length ? ' need' : ''}" data-cday="${d}"><span>${fmtD(d, { weekday: 'short', month: 'short', day: 'numeric' })}</span><span>${n.length ? `<b class="hb">${n.length} to fix</b>` : ''}${h > 10.0001 ? `<b class="ov">⚠ ${f1(h)}</b>` : `<small>${f1(h)} h</small>`}</span></div>`; }).join('')}
+      <div class="cal-t" style="height:${H}px">${hrs.map(h => `<div style="top:${(h * 60 - t0) * PX}px">${h > 12 ? h - 12 : h}${h >= 12 ? 'p' : 'a'}</div>`).join('')}</div>
+      ${w.d.map(d => `<div class="cal-d${needs(d).length ? ' need' : ''}" data-cday="${d}" style="height:${H}px">${hrs.map(h => `<div class="hl${h === 8 ? ' d8' : ''}" style="top:${(h * 60 - t0) * PX}px"></div>`).join('')}${dayRows(d).map(blk).join('')}${bankB(d)}</div>`).join('')}
+    </div></div></div>`).join('')}
+    ${help.length ? `<div class="cal-help"><h4>${help.length} day${help.length > 1 ? 's' : ''} need${help.length > 1 ? '' : 's'} your help${nb ? ` · ${nb} to answer before sending` : ''}</h4><div class="small muted">Tap a day to open it - same as tapping it on the calendar</div>
+      ${help.map(([d, q]) => `<div class="cal-hr" data-cday="${d}"><b>${fmtD(d, { weekday: 'short', month: 'short', day: 'numeric' })}</b><ul>${q.map(y => `<li${y.b ? ' class="bl"' : ''}>${esc(y.t)}</li>`).join('')}</ul><span>Fix →</span></div>`).join('')}</div>` : `<div class="cal-ok">✓ Every day is answered - ready to send</div>`}
+    <div class="small muted" style="margin-top:6px"><button class="gapc" data-clist>${S.showList ? 'Hide the row list' : 'Show as a list'}</button></div>`;
+  }
+  // ---- day editor ----
+  let ER = null; const TYN = { I: 'Install job', S: 'Service job', M: 'Maintenance job', O: 'Office', D: 'Drive', K: 'Sick day (paid)', Q: 'Drive or office?' };
+  function openDay(d) { modal.onclick = dayClick; modal.onchange = dayChange;
+    const rows = []; dayRows(d).forEach(x => { const job = { job: x.job, cust: x.customer || '', dept: x.dept };
+      if (x.gap === 'ask' && x.gapStart) { rows.push({ t: 'O', s: x.s, e: x.e }); rows.push({ t: 'D', s: x.e, e: x.e, q: true, gapId: x.gapId, job: x.nj, cust: x.nc, dept: (dayRows(d).find(r => r.job === x.nj) || {}).dept || 'S', before: true }); return; }
+      if (x.gap === 'ask' && x.gapEnd) { rows.push({ t: 'D', s: x.s, e: x.s, q: true, gapId: x.gapId, job: x.pj, cust: x.pc, dept: x.dept, before: false }); return; }
+      if (x.gap === 'ask') { rows.push({ t: 'Q', s: x.s, e: x.e, q: true, gapId: x.gapId, job: x.nj, cust: x.nc, dept: 'O' }); return; }
+      if (x.sick) { rows.push({ t: 'K', s: x.s, e: x.e }); return; }
+      if (x.dept === 'O' && /^office$/i.test(x.job)) { rows.push({ t: 'O', s: x.s, e: x.e, flag: x.flag && !x.edited }); return; }
+      let s = x.s, e = x.e; (x.drives || []).forEach(v => { if (v.side === 'before') { rows.push({ t: 'D', s, e: s + v.min, ...job, gapId: v.gapId }); s += v.min; } });
+      const after = (x.drives || []).filter(v => v.side !== 'before'); after.forEach(v => { e -= v.min; });
+      rows.push({ t: x.dept, s, e, ...job, note: String(x.note || '').split(' | ').filter(z => !/^incl\. /.test(z)).join(' | ') });
+      let a = e; after.forEach(v => { rows.push({ t: 'D', s: a, e: a + v.min, ...job, gapId: v.gapId }); a += v.min; }); });
+    rows.filter(r => r.q && r.t === 'D' && !r.before).forEach(r => { const o = rows.find(x => x.t === 'O' && x.s > r.s && x.s <= r.s + 20); if (o) o.s = r.s; });   // the 15-min placeholder goes back to Office until answered
+    ER = { d, rows, ans: {}, dirty: false, err: '' }; drawDay();
+  }
+  function setDrv(r, n) { const R = ER.rows; if (r.before || R.some(j => 'ISM'.includes(j.t) && j.s === r.e)) { const o = R.find(x => x.t === 'O' && x.e === r.s); r.s = r.e - n; if (o) o.e = Math.max(o.s, r.s); }
+    else { const o = R.find(x => x.t === 'O' && x.s === r.e); r.e = r.s + n; if (o) o.s = Math.min(o.e, r.e); } if (r.q && r.gapId) ER.ans[r.gapId] = n; r.q = false; }
+  function drawDay() {
+    const R = ER.rows.slice().sort((a, b) => a.s - b.s || (a.t === 'D' && a.before ? -1 : 0)); const tot = R.reduce((a, r) => a + Math.max(0, r.e - r.s), 0) / 60;
+    const S0 = Math.min(300, ...R.map(r => r.s)), S1 = Math.max(1140, ...R.map(r => r.e)), pc = m => ((m - S0) / (S1 - S0) * 100);
+    const ov = R.some((r, i) => i && r.s < R[i - 1].e && r.e > r.s && R[i - 1].e > R[i - 1].s); const has = !!(S.edits.days || {})[ER.d];
+    modal.innerHTML = `<div class="modal"><div class="sheet dayed"><div class="dh2"><div><h3>Edit ${fmtD(ER.d, { weekday: 'long', month: 'short', day: 'numeric' })}</h3><div class="small muted">Change any time, type or job · add or remove rows · the calendar updates when you save</div></div><button class="btn" data-dx>✕</button></div>
+      <div class="dstrip">${R.filter(r => r.e > r.s).map(r => `<i class="${r.t === 'O' ? 'o' : r.t === 'D' ? 'd' : r.t === 'Q' ? 'q' : ''}" style="--c:${CC[r.t] || CC[r.dept] || CC.O};left:${pc(r.s)}%;width:${Math.max(.6, pc(r.e) - pc(r.s))}%">${r.e - r.s >= 45 ? esc(r.t === 'O' ? 'Office' : r.t === 'D' ? 'drive' : r.t === 'K' ? 'Sick' : r.job || '') : ''}</i>`).join('')}</div>
+      <div class="dtick">${[6, 8, 10, 12, 14, 16, 18].filter(h => h * 60 >= S0 && h * 60 <= S1).map(h => `<span style="left:${pc(h * 60)}%">${h > 12 ? h - 12 : h}${h >= 12 ? 'p' : 'a'}</span>`).join('')}</div>
+      <div class="dq"><button data-dq="office">Whole day Office (8–4)</button><button data-dq="off">I was off</button><button data-dq="sick">Sick day</button><button data-dq="fill">Fill gaps with Office</button>${has ? '<button data-dq="reset">Undo my day changes</button>' : ''}</div>
+      <div class="dtab"><table><tr><th>Start</th><th>End</th><th>Type</th><th>Job # · customer</th><th>Hours</th><th></th></tr>
+      ${R.map(r => { const i = ER.rows.indexOf(r); return `<tr class="${r.q ? 'q' : ''}"><td><input type="time" value="${hm(r.s)}" data-df="s" data-di="${i}"></td><td><input type="time" value="${hm(r.e)}" data-df="e" data-di="${i}"></td>
+        <td><select data-df="t" data-di="${i}">${(r.t === 'Q' ? ['Q', 'D', 'O'] : ['I', 'S', 'M', 'O', 'D', 'K']).map(k => `<option value="${k}"${r.t === k ? ' selected' : ''}>${TYN[k]}</option>`).join('')}</select>
+          ${r.t === 'D' ? `<div class="dmin">${r.q ? [10, 15, 20, 30, 45].map(n => `<button data-dm="${i}|${n}">${n}m</button>`).join('') : ''}<input type="number" min="1" max="300" placeholder="min" value="${r.q ? '' : r.e - r.s}" data-dc="${i}"><span>min${r.q ? ' - how long?' : ''}</span></div>` : r.flag ? '<div class="small" style="color:var(--warn)">no HCP time</div>' : ''}</td>
+        <td>${['O', 'K', 'Q'].includes(r.t) ? '<span class="muted">-</span>' : `<input value="${esc(r.job ? r.job + (r.cust ? ' · ' + r.cust : '') : '')}" placeholder="e.g. 2495 · Eli St-Louis" data-df="job" data-di="${i}">`}</td>
+        <td class="dhrs">${f1(rh(r.e - r.s))}</td><td><button class="ddel" data-dd="${i}" title="Remove">✕</button></td></tr>`; }).join('')}</table></div>
+      <div class="dq"><button data-da="O">+ Office</button><button data-da="D">+ Drive</button><button data-da="J">+ Job</button></div>
+      ${ov ? '<div class="err">Two rows overlap - fix the times before saving</div>' : ''}${ER.err ? `<div class="err">${esc(ER.err)}</div>` : ''}
+      <div class="dfoot"><b>${f1(tot)} h</b><input id="dreason" placeholder="Reason for the change (goes in the Excel notes)${ER.dirty ? '' : ' - not needed for drive answers'}" value="${esc(ER.reason || '')}"><button class="btn" data-dx>Cancel</button><button class="btn pri" data-dsave>Save day</button></div></div></div>`;
+  }
+  function dayClick(e) {
+    const g = (k) => e.target.closest('[' + k + ']'); let x;
+    if (g('data-dx')) { modal.innerHTML = ''; ER = null; return; }
+    const keepR = () => { const i = modal.querySelector('#dreason'); if (i) ER.reason = i.value; };
+    if ((x = g('data-dm'))) { keepR(); const [i, n] = x.dataset.dm.split('|').map(Number); setDrv(ER.rows[i], n); return drawDay(); }
+    if ((x = g('data-dd'))) { keepR(); ER.rows.splice(+x.dataset.dd, 1); ER.dirty = true; return drawDay(); }
+    if ((x = g('data-da'))) { keepR(); const last = ER.rows.reduce((a, r) => Math.max(a, r.e), 480); const k = x.dataset.da; ER.rows.push({ t: k === 'J' ? 'S' : k, s: last, e: last + (k === 'D' ? 20 : 60), job: '', cust: '', dept: k === 'O' ? 'O' : 'S' }); ER.dirty = true; return drawDay(); }
+    if ((x = g('data-dq'))) { keepR(); const q = x.dataset.dq; ER.dirty = true;
+      if (q === 'office') ER.rows = [{ t: 'O', s: 480, e: 960 }]; if (q === 'off') ER.rows = []; if (q === 'sick') ER.rows = [{ t: 'K', s: 480, e: 960 }];
+      if (q === 'fill') { const R = ER.rows.slice().sort((a, b) => a.s - b.s); let c = 480; const add = []; R.forEach(r => { if (r.s > c && r.t !== 'Q') add.push({ t: 'O', s: c, e: r.s }); c = Math.max(c, r.e); }); ER.rows.push(...add); }
+      if (q === 'reset') { delete S.edits.days[ER.d]; modal.innerHTML = ''; ER = null; return recompute(); }
+      return drawDay(); }
+    if (g('data-dsave')) { keepR(); const reason = (ER.reason || '').trim(); const R = ER.rows.slice().sort((a, b) => a.s - b.s);
+      if (R.some(r => r.q && r.t === 'D')) { ER.err = 'Put in the drive time (minutes) first.'; return drawDay(); }
+      if (R.some(r => r.t === 'Q')) { ER.err = 'Pick Drive or Office for the gap between jobs (or split it with + Drive).'; return drawDay(); }
+      if (!ER.dirty) { Object.entries(ER.ans).forEach(([id, n]) => setGap(id, { t: 'split', tr: n })); modal.innerHTML = ''; ER = null; return recompute(); }
+      if (!reason) { ER.err = 'Add a short reason - it goes in the Excel notes.'; return drawDay(); }
+      const out = []; const jobs = R.filter(r => 'ISM'.includes(r.t));
+      R.forEach(r => { if (r.e <= r.s && r.t !== 'D') return;
+        if (r.t === 'D') { if (r.e <= r.s) return; const tg = jobs.find(j => j.job === r.job && (j.s === r.e || j.e === r.s)) || jobs.find(j => j.s === r.e || j.e === r.s);
+          if (tg) { tg.drv = (tg.drv || []).concat([{ side: tg.s === r.e ? 'before' : 'after', min: r.e - r.s }]); if (tg.s === r.e) tg.s2 = Math.min(tg.s2 ?? tg.s, r.s); else tg.e2 = Math.max(tg.e2 ?? tg.e, r.e); return; }
+          out.push({ job_no: r.job || 'Drive', customer: r.cust || '', dept: r.dept || 'O', start_t: hm(r.s), end_t: hm(r.e), note: `Drive (${r.e - r.s} min)`, reason }); return; }
+        if (r.t === 'O') out.push({ job_no: 'Office', customer: '', dept: 'O', start_t: hm(r.s), end_t: hm(r.e), note: 'Office', reason });
+        else if (r.t === 'K') out.push({ job_no: 'Sick day', customer: '', dept: 'O', start_t: hm(r.s), end_t: hm(r.e), sick: true, note: '', reason }); });
+      jobs.forEach(j => { if (j.e <= j.s) return; out.push({ job_no: j.job || 'Job', customer: j.cust || '', dept: j.t, start_t: hm(j.s2 ?? j.s), end_t: hm(j.e2 ?? j.e), note: [j.note, ...(j.drv || []).map(v => `incl. ${v.min} min drive ${v.side === 'before' ? 'to the job' : 'back'}`)].filter(Boolean).join(' | '), reason }); });
+      S.edits.days = S.edits.days || {}; S.edits.days[ER.d] = out; modal.innerHTML = ''; ER = null; return recompute(); }
+  }
+  function dayChange(e) { const el = e.target; if (!ER) return;
+    if (el.matches('[data-dc]')) { const n = Math.round(+el.value); if (n > 0) { const ri = ER.rows[+el.dataset.dc]; if (!ri.q) ER.dirty = true; setDrv(ri, n); drawDay(); } return; }
+    if (!el.matches('[data-df]')) return; const r = ER.rows[+el.dataset.di], f = el.dataset.df; ER.dirty = true;
+    if (f === 's' || f === 'e') r[f] = mins(el.value); else if (f === 't') { r.t = el.value; if ('ISM'.includes(el.value)) r.dept = el.value; if (el.value !== 'Q') r.q = r.t === 'D' ? r.e <= r.s : false; }
+    else { const [j, ...w] = el.value.split('·'); r.job = j.trim(); r.cust = w.join('·').trim(); }
+    const i = modal.querySelector('#dreason'); if (i) ER.reason = i.value; drawDay(); }
   function recompute() { S.res = build(eff()); S.draw = null; S.noDraw = false; drawRes(); loadDrive(); }
   function editRow(id) {
     const p = P(); const E = S.edits; const src = id ? (eff().find(e => e.id === id) || {}) : {};
@@ -457,7 +589,7 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
     const own = S.ledger.filter(l => l.timesheet_id === sh.id); S.ledger = S.ledger.filter(l => l.timesheet_id !== sh.id);
     S.bal = Math.round(S.ledger.reduce((a, l) => a + Number(l.hours), 0) * 100) / 100;
     const src = (sh.totals && sh.totals.src) || (sh.rows || []).filter(r => !r.drawn).map((r, i) => ({ id: 'f' + i, work_date: r.date, job_no: r.job, customer: r.customer, dept: String(r.dept || 'S')[0], start_t: r.start, end_t: r.end, note: r.note, flag: r.flag, edited: r.edited, reason: r.reason, sick: !!r.sick }));
-    S.entries = src.map(e => ({ ...e })); S.edits = { upd: {}, del: [], add: [], gaps: {} }; S.removed = []; S.revise = true;
+    S.entries = src.map(e => ({ ...e })); S.edits = { upd: {}, del: [], add: [], gaps: {}, days: {} }; S.removed = []; S.revise = true;
     S.res = build(eff()); S.draw = null; S.noDraw = false; S.phase = 'res'; S.synced = sh.filed_at; drawRes();
     if (own.length) S.err = '';
   }
@@ -490,9 +622,9 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
       ${S.draw ? `<div class="good"><b>${f1(S.draw.hours)} banked hours added</b>, bringing you to ${f1(t.total)} h. Balance after this: ${f1(S.bal - S.draw.hours)} h.</div>` : ''}
       ${canDraw ? `<div class="bankbox"><b>You're at ${f1(t.total)} hours — ${f1(under)} under 80.</b><br>You have <b>${f1(S.bal)} banked hours</b>. Want to use some to bring this pay period up?<div class="acts"><button class="btn pri" data-drawask>Yes, use banked hours</button><button class="btn" data-nodraw>No thanks</button></div></div>` : ''}
       ${flagged ? `<div class="warn">⚑ ${flagged} row${flagged > 1 ? 's' : ''} flagged for a look (see below). Fix the time in HCP and generate again, or send as is.</div>` : ''}
-      ${drawRows((S.draw && S.draw.rows) || [])}
+      ${isJ() && S.canEdit ? calView() + (S.showList ? drawRows((S.draw && S.draw.rows) || []) : '') : drawRows((S.draw && S.draw.rows) || [])}
       ${S.revise ? `<div class="bankbox"><b>Revising a filed timesheet.</b> Edit what you need, then re-file. The original stays in Harlow untouched; the new file is <b>${esc(fileName(first(who), p, (S.sheet.revision || 0) + 1))}</b>.</div>` : ''}
-      <div class="acts">${filed ? `<div class="good" style="flex:1">Already filed for this pay period (${esc(S.sheet.file_name)}). <button class="btn" data-revise style="min-height:34px;padding:6px 12px">✎ Edit &amp; re-file</button></div>` : `<button class="btn go" data-send style="margin-top:0">📤 ${S.revise ? 'Re-file to Harlow (revised)' : 'Send to Harlow Bookkeeping'}</button>`}<button class="btn" data-again>Start over</button></div>
+      <div class="acts">${filed ? `<div class="good" style="flex:1">Already filed for this pay period (${esc(S.sheet.file_name)}). <button class="btn" data-revise style="min-height:34px;padding:6px 12px">✎ Edit &amp; re-file</button></div>` : (() => { const nq = isJ() ? finalRows().filter(x => x.gap === 'ask').length : 0; return `<button class="btn go" data-send style="margin-top:0${nq ? ';opacity:.55' : ''}">📤 ${S.revise ? 'Re-file to Harlow (revised)' : 'Send to Harlow Bookkeeping'}${nq ? ` · ${nq} left to answer` : ''}</button>`; })()}<button class="btn" data-again>Start over</button></div>
       <div class="small muted" style="margin-top:6px">Files as <b>${esc(fileName(first(who), p))}</b> in ${esc(folderOf(p))}.</div>
       ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}</div>`;
   }
@@ -857,6 +989,8 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
     const gq = e.target.closest('[data-gapq]'); if (gq) { const [id, n] = gq.dataset.gapq.split('|'); setGap(id, { t: 'split', tr: +n }); return recompute(); }
     const gk = e.target.closest('[data-gapok]'); if (gk) { const id = gk.dataset.gapok; const v = body.querySelector(`[id="gsv-${id}"]`); const n = Math.round(+(v && v.value) || 0); if (!(n >= 0)) return; setGap(id, { t: 'split', tr: n }); return recompute(); }
     const gr = e.target.closest('[data-gapreset]'); if (gr) { if (S.edits.gaps) delete S.edits.gaps[gr.dataset.gapreset]; return recompute(); }
+    const cdy = e.target.closest('[data-cday]'); if (cdy) return openDay(cdy.dataset.cday);
+    if (e.target.closest('[data-clist]')) { S.showList = !S.showList; return drawRes(); }
     if (e.target.closest('[data-send]')) return send();
     if (e.target.closest('[data-dl]')) return download(S.sheet.storage_path);
     if (e.target.closest('[data-refile]')) return fileNow();
