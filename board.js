@@ -1,3 +1,4 @@
+// v1.16 2026-12-07 (Calvin): 'Select' button beside '+ New card' - checkbox on every card + bulk Move to bar; drag a card to another lane (mouse drag on desktop, press-and-hold then drag onto a lane tab on the phone). Calvin's board only.
 // v1.13 2026-12-07 (Calvin): card opened from a Today bucket returns to that bucket's list 1 s after Complete / Move to / Archive / assist choice. Calvin's board only.
 // v1.12 2026-12-07 (Jacob): Calvin's correspondence - 'Keep an eye on' flags (Board Check sets watch + why; Jacob can flag / stop watching), watched chains first.
 // v1.10 2026-12-07 (Jacob): hours bar (worked / left before 80 / pace) + timesheet-due reminder on top of Jacob's Today.
@@ -1284,6 +1285,57 @@ R.addEventListener("click",async e=>{if(!NL())return;
 const nlSync=()=>{if(NL())setTimeout(nlSchedRender,0);host.classList.toggle("nl",NL());if(!NL())nlClose();render();if(nlBriefD)renderBrief(nlBriefD);};
 host.classList.toggle("nl",NL());
 const nlObs=new MutationObserver(nlSync);nlObs.observe(document.documentElement,{attributes:true,attributeFilter:["data-layout"]});offs.push(()=>{nlObs.disconnect();host.classList.remove("nl")});
+/* v53 (Calvin 2026-12-07, Calvin's board only): 'Select' button beside '+ New card' - checkboxes on every card, bulk 'Move to' bar;
+   and drag a card to another lane (desktop: click-hold and drag; phone: press and hold ~half a second, then drag onto a lane tab). */
+if(opts.changesLane){(function(){
+ const S=document.createElement("style");S.textContent=`
+.nlsel-b[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#nlSelBar{position:sticky;top:6px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px;padding:9px 11px;border-radius:10px;background:var(--surface);border:1px solid var(--accent);box-shadow:0 4px 16px rgb(0 0 0 / .18)}
+#nlSelBar b{font-size:.92rem;margin-right:4px}#nlSelBar .lbl{font-size:.8rem;color:var(--muted);font-weight:700}
+#nlSelBar .mv{font:inherit;font-weight:700;font-size:.85rem;border-radius:999px;padding:5px 11px;border:1px solid var(--lc,var(--line));color:var(--lc,var(--ink));background:color-mix(in srgb,var(--lc,var(--line)) 10%,var(--surface));cursor:pointer}
+#nlSelBar .mv:disabled{opacity:.4;cursor:default}#nlSelBar .gh{font:inherit;font-size:.82rem;border:0;background:none;color:var(--accent);cursor:pointer;padding:5px 6px;font-weight:700}
+:host(.nlsel) #lanes .card{position:relative;padding-left:38px!important;cursor:pointer;user-select:none}
+:host(.nlsel) #lanes .card::before{content:"";position:absolute;left:11px;top:12px;width:18px;height:18px;border:2px solid var(--muted);border-radius:5px;background:var(--surface);box-sizing:border-box}
+:host(.nlsel) #lanes .card.picked{box-shadow:0 0 0 2px var(--accent)!important}
+:host(.nlsel) #lanes .card.picked::before{background:var(--accent);border-color:var(--accent)}
+:host(.nlsel) #lanes .card.picked::after{content:"";position:absolute;left:17px;top:14px;width:5px;height:10px;border:solid var(--accent-ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+#lanes .card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#lanes .card.dragging{opacity:.35}
+.lane.droptgt,.tab.droptgt{outline:3px dashed var(--lc,var(--accent));outline-offset:2px}
+#nlGhost{position:fixed;z-index:9999;pointer-events:none;opacity:.92;transform:rotate(2deg);box-shadow:0 10px 28px rgb(0 0 0 / .35)!important;margin:0!important}
+`;R.appendChild(S);
+ let on=false;const pick=new Set();
+ const laneName=k=>(LANES.find(x=>x[0]===k)||[k,k])[1];
+ const move=async(ids,col)=>{let n=0;for(const id of ids){const c=cards.find(x=>x.id===id);if(!c||(c.column||"todo")===col)continue;try{if(typeof seq!=="undefined")seq.set(id,--seqTop)}catch(_){}try{await db.doc("cards/"+id).update({column:col,updated:nowIso()});n++}catch(_){}}return n};
+ const paint=()=>{R.querySelectorAll("#lanes .card[id]").forEach(el=>el.classList.toggle("picked",on&&pick.has(el.id)));const b=R.getElementById("nlSelBar");if(!b)return;b.hidden=!on;if(!on)return;
+  const cols=new Set([...pick].map(id=>(cards.find(c=>c.id===id)||{}).column||"todo"));
+  b.innerHTML=`<b>${pick.size} selected</b><span class="lbl">Move to</span>${LANES.map(([k,l])=>`<button class="mv lane-${k}" style="--lc:var(--l-${k},var(--accent))" data-selmv="${k}" ${!pick.size||(cols.size===1&&cols.has(k))?"disabled":""}>${esc(l)}</button>`).join("")}<button class="mv" style="--lc:var(--muted)" data-selmv="archive" ${pick.size?"":"disabled"}>Archive</button><span style="flex:1"></span>${pick.size?`<button class="gh" data-selclr>Clear</button>`:""}<button class="gh" data-seldone>Done</button>`};
+ const setOn=v=>{on=v;if(!v)pick.clear();host.classList.toggle("nlsel",on);const bt=R.querySelector("[data-nlsel]");if(bt){bt.setAttribute("aria-pressed",String(on));bt.textContent=on?"Cancel":"Select"}paint()};
+ const addBtn=()=>{const h=R.querySelector(".nlcards-h");if(!h||h.querySelector("[data-nlsel]"))return;const b=document.createElement("button");b.className="nlb nlsel-b";b.setAttribute("data-nlsel","");b.setAttribute("aria-pressed","false");b.textContent="Select";h.insertBefore(b,h.querySelector("[data-nlnew]"));const bar=document.createElement("div");bar.id="nlSelBar";bar.hidden=true;h.after(bar)};
+ addBtn();const lw=R.getElementById("lanes");if(lw){const mo=new MutationObserver(()=>{if(on)paint()});mo.observe(lw,{childList:true});offs.push(()=>mo.disconnect())}
+ R.addEventListener("click",async e=>{
+  if(dragEat){dragEat=false;e.stopPropagation();e.preventDefault();return}
+  if(e.target.closest("[data-nlsel]")){e.stopPropagation();addBtn();setOn(!on);return}
+  if(e.target.closest("[data-seldone]")){e.stopPropagation();setOn(false);return}
+  if(e.target.closest("[data-selclr]")){e.stopPropagation();pick.clear();paint();return}
+  const mb=e.target.closest("[data-selmv]");if(mb){e.stopPropagation();if(!db||!pick.size)return;const col=mb.dataset.selmv,ids=[...pick];R.querySelectorAll("#nlSelBar button").forEach(x=>x.disabled=true);const n=await move(ids,col);setOn(false);try{toast(`Moved ${n} card${n===1?"":"s"} to ${col==="archive"?"Archive":laneName(col)}`)}catch(_){}return}
+  if(on){const c=e.target.closest("#lanes .card[id]");if(c&&!e.target.closest("a")){e.stopPropagation();e.preventDefault();pick.has(c.id)?pick.delete(c.id):pick.add(c.id);paint();return}}
+ },true);
+ /* drag to another lane */
+ let dg=null,dragEat=false,holdT=null;
+ const tgtAt=(x,y)=>{const el=R.elementFromPoint?R.elementFromPoint(x,y):null;if(!el)return null;const t=el.closest(".tab[data-lane]");if(t)return{el:t,col:t.dataset.lane};const l=el.closest("section.lane[id^='lane-']");if(l)return{el:l,col:l.id.slice(5)};return null};
+ const start=(x,y)=>{const r=dg.card.getBoundingClientRect();const g=dg.card.cloneNode(true);g.id="nlGhost";g.removeAttribute("data-nlopen");g.style.width=r.width+"px";dg.dx=x-r.left;dg.dy=y-r.top;R.appendChild(g);dg.g=g;dg.card.classList.add("dragging");dg.active=true;if(navigator.vibrate&&dg.touch)try{navigator.vibrate(15)}catch(_){}place(x,y)};
+ const place=(x,y)=>{dg.g.style.left=(x-dg.dx)+"px";dg.g.style.top=(y-dg.dy)+"px";const t=tgtAt(x,y);if(dg.t&&(!t||t.el!==dg.t.el))dg.t.el.classList.remove("droptgt");if(t&&t.col!==dg.from){t.el.classList.add("droptgt");dg.t=t}else dg.t=null};
+ const end=async()=>{clearTimeout(holdT);if(!dg)return;const d=dg;dg=null;if(!d.active)return;dragEat=true;setTimeout(()=>{dragEat=false},400);if(d.g)d.g.remove();d.card.classList.remove("dragging");if(d.t){d.t.el.classList.remove("droptgt");const n=await move([d.id],d.t.col);if(n)try{toast("Moved to "+laneName(d.t.col))}catch(_){}}};
+ const canStart=e=>{if(on||!db)return null;const c=e.target.closest("#lanes .card[id]");if(!c||e.target.closest("a,button,input,select,textarea,summary"))return null;return c};
+ R.addEventListener("mousedown",e=>{if(e.button!==0)return;const c=canStart(e);if(!c)return;dg={card:c,id:c.id,from:(cards.find(x=>x.id===c.id)||{}).column||"todo",x:e.clientX,y:e.clientY,active:false,touch:false}});
+ const mm=e=>{if(!dg||dg.touch)return;if(!dg.active){if(Math.hypot(e.clientX-dg.x,e.clientY-dg.y)<6)return;start(e.clientX,e.clientY)}e.preventDefault();place(e.clientX,e.clientY)};
+ const mu=()=>{if(dg&&!dg.touch)end()};window.addEventListener("mousemove",mm);window.addEventListener("mouseup",mu);offs.push(()=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",mu)});
+ R.addEventListener("touchstart",e=>{if(e.touches.length!==1)return;const c=canStart(e);if(!c)return;const t=e.touches[0];dg={card:c,id:c.id,from:(cards.find(x=>x.id===c.id)||{}).column||"todo",x:t.clientX,y:t.clientY,active:false,touch:true};clearTimeout(holdT);holdT=setTimeout(()=>{if(dg&&!dg.active)start(dg.x,dg.y)},450)},{passive:true});
+ R.addEventListener("touchmove",e=>{if(!dg||!dg.touch)return;const t=e.touches[0];if(!dg.active){if(Math.hypot(t.clientX-dg.x,t.clientY-dg.y)>8){clearTimeout(holdT);dg=null}return}e.preventDefault();place(t.clientX,t.clientY)},{passive:false});
+ R.addEventListener("touchend",()=>{if(dg&&dg.touch)end()});R.addEventListener("touchcancel",()=>{if(dg&&dg.touch){if(dg.g)dg.g.remove();if(dg.card)dg.card.classList.remove("dragging");if(dg.t)dg.t.el.classList.remove("droptgt");dg=null}clearTimeout(holdT)});
+ R.addEventListener("contextmenu",e=>{if(dg&&dg.touch)e.preventDefault()});
+})()}
 /* ===== end v0.41 NEW LAYOUT layer ===== */
 return () => { offs.forEach(f => { try { f(); } catch (e) {} }); R.innerHTML = ""; };
 }
