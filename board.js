@@ -1,3 +1,4 @@
+// v1.13 2026-12-07 (Calvin): card opened from a Today bucket returns to that bucket's list 1 s after Complete / Move to / Archive / assist choice. Calvin's board only.
 // v1.12 2026-12-07 (Jacob): Calvin's correspondence - 'Keep an eye on' flags (Board Check sets watch + why; Jacob can flag / stop watching), watched chains first.
 // v1.10 2026-12-07 (Jacob): hours bar (worked / left before 80 / pace) + timesheet-due reminder on top of Jacob's Today.
 // v1.09.1 2026-12-07 (Jacob): Maintenance tile + Claude did button show right away (empty until Board Check writes board/maintenance).
@@ -455,7 +456,7 @@ else{
    Today = tiles per brief label (tap = full list) + schedule chips; lanes = compact cards; tap a card = side panel (phone: bottom sheet)
    holding the full classic card (all buttons work as before) plus Details: customer / job # / note for Claude (saved on the card, asks Claude). */
 function NL(){return document.documentElement.dataset.layout==="new"}
-var nlBriefD=null, nlOpen=null, nlKind=null;
+var nlBriefD=null, nlOpen=null, nlKind=null, nlFromTile=null;
 {const nlT=document.createElement("template");nlT.innerHTML=`<style id="nlcss">
 :host(.nl){--r:12px}
 :host(.nl) #nlToday{display:block}
@@ -1005,7 +1006,7 @@ function nlSheet(){const sh=R.getElementById("nlSheet"),sc=R.getElementById("nlS
   h=nlCardSheet(c,ed)}
  sh.innerHTML=h;sh.classList.add("on");sc.classList.add("on");
  Object.entries(keep).forEach(([id,v])=>{const t=sh.querySelector("#"+CSS.escape(id));if(t&&!t.value)t.value=v});if(fid){const f=sh.querySelector("#"+CSS.escape(fid));if(f)f.focus({preventScroll:true})}}
-function nlClose(){nlKind=null;nlOpen=null;nlSheet()}
+function nlClose(){nlKind=null;nlOpen=null;nlFromTile=null;nlSheet()}
 R.addEventListener("click",async e=>{if(!NL())return;
  if(e.target.closest("#nlScrim")||e.target.closest("[data-nlclose]")){nlClose();return}
  const mt=e.target.closest("[data-njmt]");if(mt&&db){const [id,r]=mt.dataset.njmt.split("|");if(r==="won"||r==="lost"){njMtOpen={id,kind:r};nlSheet();return}
@@ -1020,16 +1021,19 @@ R.addEventListener("click",async e=>{if(!NL())return;
  const jw=e.target.closest("[data-njwatch]");if(jw&&db){const [id,v]=jw.dataset.njwatch.split("|");try{await db.doc("board/correspondence_actions").update({[id]:{watch:v==="1",at:nowIso()}})}catch(err){}return}
  const jc=e.target.closest("[data-njcard]");if(jc&&db){const x=(njCorr()||[]).find(y=>String(y.id)===jc.dataset.njcard);if(!x)return;jc.disabled=true;const id="corr-"+String(x.id).replace(/[^\w-]/g,"").slice(0,40),at=nowIso();
   try{await db.doc("cards/"+id).set({title:(x.who||"")+": "+(x.subj||x.sum||""),customer:x.who||"",detail:(x.sum||"")+(x.you?"\n\nYou: "+x.you:""),column:"todo",priority:"normal",source:"jacob",created:at,updated:at,corrId:x.id,msgs:[{from:"jacob",text:"Made from Calvin's correspondence ("+(x.kind==="text"?"text":"email")+")",at}]});nlKind="card";nlOpen=id;nlSheet()}catch(err){jc.disabled=false}return}
- const tl=e.target.closest("[data-nltile]");if(tl){nlKind="tile";nlOpen=tl.dataset.nltile;nlSheet();return}
- const bo=e.target.closest("button[data-nlopen]");if(bo){nlKind="card";nlOpen=bo.dataset.nlopen;nlSheet();return}
+ /* v1.13 (Calvin 2026-12-07, Calvin's board only): a card opened from a Today bucket (Needs you etc.) goes back to that bucket's list 1 s after an action (Complete, Move to, Archive, I'll do it / Claude do it) */
+ const nlAct=opts.changesLane&&nlKind==="card"&&nlFromTile&&e.target.closest("#nlSheet")&&e.target.closest("[data-complete],[data-nlmove],[data-nlarch],[data-assist]");
+ if(nlAct){const k=nlFromTile,id=nlOpen;setTimeout(()=>{if((nlKind==="card"&&nlOpen===id)||nlKind===null){nlKind="tile";nlOpen=k;nlFromTile=null;nlSheet()}},1000)}
+ const tl=e.target.closest("[data-nltile]");if(tl){nlKind="tile";nlOpen=tl.dataset.nltile;nlFromTile=null;nlSheet();return}
+ const bo=e.target.closest("button[data-nlopen]");if(bo){nlFromTile=nlKind==="tile"?nlOpen:nlKind==="card"?nlFromTile:null;nlKind="card";nlOpen=bo.dataset.nlopen;nlSheet();return}
  const rp=e.target.closest("[data-nlrep]");if(rp){const bx=R.getElementById("nrb-"+rp.dataset.nlrep);if(bx){bx.hidden=!bx.hidden;const t=bx.querySelector("textarea");if(t&&!bx.hidden)t.focus()}return}
  const mv=e.target.closest("[data-nlmove]");if(mv&&db){const id=mv.dataset.nlmove,col=mv.dataset.lane2;try{if(typeof seq!=="undefined")seq.set(id,--seqTop)}catch(_){}try{await db.doc("cards/"+id).update({column:col,updated:nowIso()})}catch(err){}return}
- const ar=e.target.closest("[data-nlarch]");if(ar&&db){try{await db.doc("cards/"+ar.dataset.nlarch).update({column:"archive",updated:nowIso()});nlClose()}catch(err){}return}
+ const ar=e.target.closest("[data-nlarch]");if(ar&&db){try{await db.doc("cards/"+ar.dataset.nlarch).update({column:"archive",updated:nowIso()});if(!(opts.changesLane&&nlFromTile))nlClose()}catch(err){}return}
  const gv=e.target.closest("[data-give]");if(gv&&e.target.closest("#nlSheet")){setTimeout(()=>{nlClose();const g=R.getElementById("giveDlg");if(g)g.scrollIntoView({block:"center"})},0);return}
  const br=e.target.closest("[data-nlbrief]");if(br&&db){const n=+br.dataset.nlbrief,line=nlBriefRows[n]||"",tb=R.getElementById("nlbr-"+n),text=tb?tb.value.trim():"";if(!text){if(tb)tb.focus();return}br.disabled=true;
   const id="req-"+Date.now().toString(36),at=nowIso(),by=opts.me&&opts.me.name?String(opts.me.name).split(/\s+/)[0]:undefined;
   try{await db.doc("cards/"+id).set({title:line.length>70?line.slice(0,67)+"…":line,detail:line,column:"todo",priority:"normal",source:"calvin",needsClaude:true,created:at,updated:at,msgs:[{from:"calvin",...(by?{by}:{}),text:text+"\n\n(Re: "+line+")",at}]});if(tb){tb.value="";tb.placeholder="Sent – a To Do card was made for Claude"}}catch(err){if(tb)tb.placeholder="Couldn't send – try again"}br.disabled=false;return}
- const op=e.target.closest("[data-nlopen]");if(op&&!e.target.closest("a,button,select,textarea,input")){nlKind="card";nlOpen=op.dataset.nlopen;nlSheet();return}
+ const op=e.target.closest("[data-nlopen]");if(op&&!e.target.closest("a,button,select,textarea,input")){nlFromTile=nlKind==="tile"?nlOpen:nlKind==="card"?nlFromTile:null;nlKind="card";nlOpen=op.dataset.nlopen;nlSheet();return}
  if(e.target.closest("[data-nledit]")){const d=R.querySelector("#nlSheet .ndetail");if(d)d.classList.add("editing");nlSheet();return}
  if(e.target.closest("[data-nlcancel]")){const d=R.querySelector("#nlSheet .ndetail");if(d)d.classList.remove("editing");nlSheet();return}
  const sv=e.target.closest("[data-nlsave]");if(sv&&db){const id=sv.dataset.nlsave,c=cards.find(x=>x.id===id);if(!c)return;sv.disabled=true;
