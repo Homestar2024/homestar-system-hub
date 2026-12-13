@@ -22,17 +22,36 @@
       runs.forEach((r, i) => {
         const a = loc(r.s); if (a.d < T.from || a.d > T.to) return;
         const id = tr.id + ':' + i; const fx = (T.fix || {})[id] || {};
-        let endIso = r.e || new Date().toISOString(); const b = loc(endIso);
+        // RULE (Calvin 2026-12-07): an HCP "Updated total job time" edit is the truth. Single-run trackers: end = Time started + edited total
+        // (drive from On my way still counts), flagged with what the timer really showed. Applies to everyone in EDIT_WINS.
+        const EDIT_WINS = new Set(['745d5dfa-4066-4252-991e-790367589436', '83bc6d52-590d-480a-b552-e8aad48eb5b1']);  // Calvin + Jacob (Calvin 2026-12-07)
+        const edits = (tr.edit_history?.data || []).filter(e => e.duration_seconds).sort((x, y) => x.timestamp < y.timestamp ? -1 : 1);
+        const lastEd = edits[edits.length - 1];
+        const rawEndIso = r.e || new Date().toISOString(); let endIso = rawEndIso;
         const f = [];
-        if (r.open) f.push('timer still running');
+        const fmt = (iso) => { const t = loc(iso).t.split(':'); let h = +t[0]; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + t[1] + ' ' + ap; };
+        const md = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: tz, month: 'short', day: 'numeric' });
+        const useEdit = lastEd && runs.length === 1 && EDIT_WINS.has(person);
+        if (useEdit) {
+          endIso = new Date(new Date(r.st || r.s).getTime() + lastEd.duration_seconds * 1000).toISOString();
+          const tHrs = ((new Date(rawEndIso) - new Date(r.s)) / 3.6e6).toFixed(1), sHrs = ((new Date(endIso) - new Date(r.s)) / 3.6e6).toFixed(1);
+          const ran = r.open ? 'timer still running from ' + fmt(r.s) : 'timer ran ' + fmt(r.s) + ' to ' + (loc(rawEndIso).d !== a.d ? md(rawEndIso) + ' ' : '') + fmt(rawEndIso) + ' (' + tHrs + ' h)';
+          f.push('EDITED: ' + ran + '; job time edited in HCP to ' + (lastEd.duration_seconds / 3600).toFixed(2) + ' h on ' + md(lastEd.timestamp) + (lastEd.created_by_name ? ' by ' + lastEd.created_by_name.split(' ')[0] : '') + ' - sheet uses ' + fmt(r.s) + ' to ' + fmt(endIso) + ' (' + sHrs + ' h)' + (lastEd.note ? '. Note: ' + lastEd.note : ''));
+        }
+        const b = loc(endIso);
+        if (r.open && !useEdit) f.push('timer still running');
         if (b.d !== a.d) f.push('runs past midnight');
         const hrs = (new Date(endIso) - new Date(r.s)) / 3.6e6;
         if (hrs > 10) f.push('over 10 h in one run');
         if (r.omw && r.st && (new Date(r.st) - new Date(r.omw)) > 2 * 3.6e6) f.push('long travel (' + ((new Date(r.st) - new Date(r.omw)) / 3.6e6).toFixed(1) + ' h on my way)');
-        if (r.st && r.e && (new Date(r.e) - new Date(r.st)) < 120000 && r.omw) f.push('job timer started and paused within 2 min');
-        const edits = (tr.edit_history?.data || []).filter(e => loc(e.timestamp).d >= T.from && loc(e.timestamp).d <= T.to);
-        if (edits.length) f.push('HCP total edited (' + edits.map(e => (e.duration_seconds / 3600).toFixed(2) + ' h').join(', ') + ')');
-        out.push({ id, person_id: person, work_date: a.d, job_no: j.invoice_number, customer_id: j.customer_id, job_id: j.id, start_t: fx.start || a.t, end_t: fx.end || (b.d !== a.d ? '23:59' : b.t), note: [fx.note, ...r.notes].filter(Boolean).join(' | ') || null, flag: f.join('; ') || null });
+        if (r.st && r.e && (new Date(r.e) - new Date(r.st)) < 120000 && r.omw && !useEdit) { const sec = Math.round((new Date(r.e) - new Date(r.st)) / 1000); f.push('job timer ran only ' + (sec < 60 ? sec + ' s' : Math.round(sec / 60) + ' min') + ' (started ' + fmt(r.st) + ', stopped ' + fmt(r.e) + '); on my way ' + fmt(r.omw) + '; no HCP edit - sheet counts the drive only, ' + fmt(r.s) + ' to ' + fmt(r.e) + ' (' + hrs.toFixed(1) + ' h)'); }
+        const edIn = edits.filter(e => loc(e.timestamp).d >= T.from && loc(e.timestamp).d <= T.to);
+        if (edIn.length && !useEdit) f.push('HCP total edited (' + edIn.map(e => (e.duration_seconds / 3600).toFixed(2) + ' h').join(', ') + ')' + (runs.length > 1 ? ' - job has several timer runs, edit not applied' : ''));
+        // a corrected start (ts_fixes, from a time note) anchors the edited total: end = fixed start + edited job time
+        const h12 = (hm) => { let h = +hm.slice(0, 2); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + hm.slice(3, 5) + ' ' + ap; };
+        let endHM = fx.end || (b.d !== a.d ? '23:59' : b.t);
+        if (useEdit && fx.start && !fx.end) { const m = (+fx.start.slice(0, 2)) * 60 + (+fx.start.slice(3, 5)) + Math.round(lastEd.duration_seconds / 60); endHM = m >= 1440 ? '23:59' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); f[0] = f[0].replace(/ - sheet uses .*?\)/, ' - sheet uses ' + h12(fx.start) + ' (corrected start from time note) to ' + h12(endHM) + ' (' + (lastEd.duration_seconds / 3600).toFixed(1) + ' h)'); }
+        out.push({ id, person_id: person, work_date: a.d, job_no: j.invoice_number, customer_id: j.customer_id, job_id: j.id, start_t: fx.start || a.t, end_t: endHM, note: [fx.note, ...r.notes].filter(Boolean).join(' | ') || null, flag: f.join('; ') || null });
       });
     }
   }
