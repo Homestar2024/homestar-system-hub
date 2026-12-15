@@ -1,3 +1,4 @@
+// v15 2026-12-15 (Calvin): Lost and Spam leads (and Rejected estimates) no longer count as open - left out of the pipeline tile totals, the nudge lane and the Stale count; their columns say 'closed - not counted'.
 // v14 2026-12-13 (Calvin): drag a card onto another stage to move it (desktop mouse; Approved/Rejected open the Won/Lost confirm); Mark won on an estimate also puts the card in Jobs > Won - Not Booked and takes it off the Estimates board.
 // v13 2026-12-08 (Calvin): Pipeline shared with Jacob (people.sees_pipeline, db/038) - same data as Calvin's page; actions say who made them; Jacob's note reminders go to Jacob's board.
 // v12 2026-12-07 (Calvin): drag the Pipeline columns sideways with the mouse (grab and slide), as well as the scroll bar.
@@ -132,7 +133,9 @@ export function mountPipeline(host, db, extra) {
   root.innerHTML = `<style>${CSS}</style><div id="app"><div class="empty">Loading pipelines…</div></div>`;
   const app = root.getElementById('app');
   const key = (p) => String(p.name || '').trim().toLowerCase();
-  const tot = (p) => ({ n: p.stages.reduce((a, s) => a + s.n, 0), v: p.stages.reduce((a, s) => a + s.value, 0) });
+  const CLOSED = { leads: ['Lost', 'Spam'], estimates: ['Rejected'] };   // v15 (Calvin 2026-12-15): closed stages never count as open
+  const isClosed = (p, s) => (CLOSED[key(p)] || []).includes(s.name);
+  const tot = (p) => { const o = p.stages.filter(s => !isClosed(p, s)); return { n: o.reduce((a, s) => a + s.n, 0), v: o.reduce((a, s) => a + s.value, 0) }; };
   // v9: a Move shows on the board right away (until the next hourly snapshot catches up)
   function applyMoves() { if (!D || !D.pipelines) return; const snapAt = Date.parse(D.at || 0) || 0;
     ACTS.filter(a => a.action === 'move' && (a.status === 'pending' || a.status === 'done') && Date.parse(a.at || 0) > snapAt).sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach(a => {
@@ -151,14 +154,14 @@ export function mountPipeline(host, db, extra) {
     const p = P.find(x => key(x) === sel), pc = COL[sel] || 'var(--accent)';
     const at = D.at ? new Date(D.at).toLocaleString('en-CA', { timeZone: 'America/Vancouver', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
     const f = q.trim().toLowerCase();
-    const all = p.stages.flatMap(s => s.items); const nStale = all.filter(it => it.stale).length;
+    const all = p.stages.filter(s => !isClosed(p, s)).flatMap(s => s.items); const nStale = all.filter(it => it.stale).length;
     const nudge = sel === 'estimates' ? { name: 'Needs a nudge', items: all.filter(it => it.nudge && !unN(it)), nudge: 1 } : null; if (nudge) { nudge.n = nudge.items.length; nudge.value = nudge.items.reduce((a, x) => a + (x.value || 0), 0); }
     const stages = [...(nudge ? [nudge] : []), ...p.stages].filter(s => (!hideEmpty || s.n) && (!staleOnly || s.items.some(it => it.stale)));
     app.innerHTML = `<div class="head"><div><h2>Pipeline</h2><div class="sub">Go High Level · open opportunities · updated ${esc(at)}</div></div></div>
       <div class="pick">${P.map(x => { const t = tot(x); return `<button class="pk ${key(x) === sel ? 'on' : ''}" data-p="${esc(key(x))}" style="--pc:${COL[key(x)] || 'var(--accent)'}"><span class="l">${esc(x.name)}</span><b>${t.n}</b><span class="v">${t.v ? money(t.v) : 'open'}</span></button>`; }).join('')}</div>
       <div class="tools"><input id="q" placeholder="Find a name in ${esc(p.name)}…" value="${esc(q)}"><button class="fb ${staleOnly ? 'on' : ''}" id="so">Stale only (${nStale})</button><label><input type="checkbox" id="he" ${hideEmpty ? 'checked' : ''}> Hide empty stages</label></div>
       <div class="cols" style="--pc:${pc}">${stages.map(s => { const items = s.items.filter(it => (!f || (it.name + ' ' + it.contact).toLowerCase().includes(f)) && (!staleOnly || it.stale));
-        return `<div class="col ${s.nudge ? 'nudge' : ''}"${s.nudge ? '' : ` data-stage="${esc(s.name)}"`}><div class="ch"><div><b>${s.nudge ? '☎ ' : ''}${esc(s.name)}</b>${s.value ? `<small>${money(s.value)}</small>` : ''}</div><span class="n">${f ? items.length + '/' : ''}${s.n}</span></div><div class="list">${items.length ? items.map(it => { const m = String(it.name || '').match(/^(.*?)\s*-\s*(?:Estimate|Job|Lead)?\s*#?(\d[\w-]*)$/i); const nm = m ? m[1] : (it.name || it.contact); const d = days(it.since);
+        return `<div class="col ${s.nudge ? 'nudge' : ''}"${s.nudge ? '' : ` data-stage="${esc(s.name)}"`}><div class="ch"><div><b>${s.nudge ? '☎ ' : ''}${esc(s.name)}</b>${s.value ? `<small>${money(s.value)}</small>` : ''}${!s.nudge && isClosed(p, s) ? '<small>closed - not counted</small>' : ''}</div><span class="n">${f ? items.length + '/' : ''}${s.n}</span></div><div class="list">${items.length ? items.map(it => { const m = String(it.name || '').match(/^(.*?)\s*-\s*(?:Estimate|Job|Lead)?\s*#?(\d[\w-]*)$/i); const nm = m ? m[1] : (it.name || it.contact); const d = days(it.since);
           const nx = nextOf(it), stp = (it.auto || []).find(a => a.status === 'stopped');
           return `<div class="op" data-op="${esc(it.id)}"><div class="t">${esc(nm)}${m ? `<span class="num">#${esc(m[2])}</span>` : ''}${it.rebate ? '<span class="rb">REBATE</span>' : ''}${it.stale ? '<span class="sb">STALE</span>' : ''}</div><div class="m"><span>${esc(money(it.value) || (it.contact && it.contact !== nm ? it.contact : ''))}</span>${d != null ? `<span class="age ${d > 30 ? 'h' : d > 14 ? 'w' : ''}">${d ? d + ' d in stage' : 'today'}</span>` : ''}</div>${nx ? `<div class="nx ${nx.n.state === 'due' ? 'due' : ''}">${nx.n.state === 'due' ? 'Due' : 'Next'}: ${esc(nx.n.label.replace(/\s*-.*$/, ''))} · ${esc(fmt(nx.n.when))}</div>` : stp ? `<div class="nx stop">Follow-up stopped - ${esc(stp.why.replace(/\s\d{4}-.*$/, ''))}</div>` : ''}${s.nudge ? `<div class="ng">${esc(it.nudge)} · ${esc(it.stage)}</div>` : it.stale ? `<div class="sl">${esc(it.stale.why)}</div>` : ''}${(() => { const a = actOf(it.id); return a && a.status === 'pending' ? `<div class="qd">Queued: ${esc(actTxt(a))}</div>` : a && a.status === 'done' && Date.now() - Date.parse(a.doneAt || 0) < 6 * 36e5 ? `<div class="qd">✓ Done: ${esc(actTxt(a))}</div>` : ''; })()}</div>`; }).join('') : `<div class="none">${f ? 'No match' : 'None'}</div>`}</div></div>`; }).join('')}</div>`;
   }
