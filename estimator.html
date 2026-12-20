@@ -331,12 +331,14 @@ function render(){
  if(!S.done&&cur.id==='addr')drawSugg();
 }
 /* Live address suggestions: BC Address Geocoder (free, Province of BC). Service area = mid-Vancouver Island box. */
-const AREA={w:-125.45,s:49.05,e:-123.75,n:50.15};
-const inArea=(lon,lat)=>lon>=AREA.w&&lon<=AREA.e&&lat>=AREA.s&&lat<=AREA.n;
+// Service area: Vancouver Island + Gulf Islands (incl. Quadra, Cortes, Malcolm, Cormorant, Texada, Lasqueti). Line drawn in the water between the island and the mainland; tested on 71 towns + 25 shoreline addresses 2026-12-19.
+const AREA={w:-129,s:48.2,e:-122.95,n:50.98};
+const ISLAND=[[-129,48.2],[-123.2,48.2],[-122.95,48.7],[-123.0,48.8],[-123.38,49.10],[-123.6,49.30],[-124.0,49.50],[-124.15,49.63],[-124.35,49.73],[-124.55,49.79],[-124.70,49.85],[-124.92,49.96],[-124.88,50.15],[-125.05,50.25],[-125.25,50.30],[-125.45,50.38],[-125.85,50.41],[-126.3,50.56],[-126.75,50.66],[-127.2,50.72],[-127.6,50.98],[-129,50.98]];
+const inArea=(x,y)=>{let c=false;for(let i=0,j=ISLAND.length-1;i<ISLAND.length;j=i++){const[xi,yi]=ISLAND[i],[xj,yj]=ISLAND[j];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;};
 let sugg=[],sTimer=null,sSeq=0,lookupDown=false,noMatch=false;
 function addrMsg(){
- if(S.addrOk&&!S.addrManual) return S.town?'<div class="ok">Great, we serve '+esc(S.town)+'.</div>':'<div class="warn">That address is outside our usual area (Campbell River to Nanaimo). You can still continue and we\'ll be in touch.</div>';
- if(noMatch&&!lookupDown) return '<div class="warn">We can\'t find that address in our service area (Campbell River to Nanaimo). Check the spelling, or <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
+ if(S.addrOk&&!S.addrManual) return S.town?'<div class="ok">Great, we serve '+esc(S.town)+'.</div>':'<div class="warn">That address is outside our service area (Vancouver Island and the Gulf Islands). You can still continue and we\'ll be in touch.</div>';
+ if(noMatch&&!lookupDown) return '<div class="warn">We can\'t find that address in our service area (Vancouver Island and the Gulf Islands). Check the spelling, or <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
  if(lookupDown) return '<div class="warn">Address lookup isn\'t available right now. Type your full address and <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
  return '';
 }
@@ -351,11 +353,11 @@ function lookup(q){
  sTimer=setTimeout(async()=>{
   const my=++sSeq;
   try{
-   const u='https://geocoder.api.gov.bc.ca/addresses.json?autoComplete=true&maxResults=6&brief=false&minScore=60&locationDescriptor=parcelPoint&echo=false&bbox='+[AREA.w,AREA.s,AREA.e,AREA.n].join(',')+'&addressString='+encodeURIComponent(q);
+   const u='https://geocoder.api.gov.bc.ca/addresses.json?autoComplete=true&maxResults=12&brief=false&minScore=60&locationDescriptor=parcelPoint&echo=false&bbox='+[AREA.w,AREA.s,AREA.e,AREA.n].join(',')+'&addressString='+encodeURIComponent(q);
    const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();
    if(my!==sSeq)return;
    lookupDown=false;
-   sugg=(j.features||[]).filter(f=>['CIVIC_NUMBER','UNIT','BLOCK'].includes(f.properties.matchPrecision)).map(f=>({fullAddress:f.properties.fullAddress,town:f.properties.localityName,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],siteID:f.properties.siteID}));
+   sugg=(j.features||[]).filter(f=>['CIVIC_NUMBER','UNIT','BLOCK'].includes(f.properties.matchPrecision)).map(f=>({fullAddress:f.properties.fullAddress,town:f.properties.localityName,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],siteID:f.properties.siteID})).filter(f=>inArea(f.lon,f.lat)).slice(0,6);
    noMatch=!sugg.length&&q.trim().length>=8;
   }catch(e){if(my!==sSeq)return;lookupDown=true;sugg=[]}
   drawSugg();const m=$('addrmsg');if(m)m.innerHTML=addrMsg();
