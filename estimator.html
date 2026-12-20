@@ -15,54 +15,9 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.brandrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.brandrow .logo{height:40px;width:auto;display:block}.brandrow .iq{font-weight:700;font-size:17px;color:#fff;border-left:2px solid #f88312;padding-left:12px;line-height:1.1}@media(max-width:420px){.brandrow .logo{height:34px}.brandrow .iq{font-size:15px}}
+
 </style>
 
-<style>
-/* Website look (homestarhvac.ca, checked 2026-12-19): black sections, royal blue #134FD1 buttons, orange #F58415 accents, Bai Jamjuree headings, Inter text, 10px corners, dark form fields */
-body{font:16px/1.55 Inter,system-ui,sans-serif;background:var(--bg)}
-h1,h2,h3,.body h2,.brandrow .iq,.big .rng,.big .est{font-family:"Bai Jamjuree",Inter,sans-serif}
-.site header{background:#111;border-bottom:0}.site header .brand{color:#fff}
-.hero{background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)),#1b2433;min-height:60vh}
-.hero h1{color:#fff}.hero h1 em{color:var(--orange);font-style:normal}
-.cta{background:var(--blue);border-radius:10px;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
-.cta:hover{background:var(--blue2)}
-.overlay{background:rgba(0,0,0,.7)}
-.modal{background:var(--card);border-radius:10px;border:1px solid #2a2a2a;box-shadow:0 24px 70px rgba(0,0,0,.6)}
-.mhead{background:#111;border-bottom:4px solid var(--orange);padding:12px 18px}
-.brandrow{display:flex;align-items:center;gap:14px}
-.logo{display:block;position:relative;overflow:hidden;--h:42px;height:var(--h);width:calc(var(--h)*971/210)}
-.logo img{position:absolute;height:calc(var(--h)*585/210);width:auto;top:calc(var(--h)*-170/210);left:calc(var(--h)*-18/210);max-width:none}
-.brandrow .iq{font-weight:700;font-size:20px;color:#fff;border-left:2px solid var(--orange);padding-left:14px;line-height:1.1;white-space:nowrap}
-.trust{color:#d6d6d6;margin-top:4px}.x{color:#fff}
-.stages .done i{background:var(--blue)}.stages .now i{background:var(--orange)}.stages .now{color:#fff}
-.body h2{font-size:26px;font-weight:700;color:#fff}
-.opt{background:var(--field);border:2px solid var(--line);border-radius:10px;color:#fff}
-.opt:hover{border-color:#4a4a4a}
-.opt.sel{border-color:var(--blue2);background:#13203f}
-.check .opt.sel::before{background:var(--blue2);border-color:var(--blue2);box-shadow:inset 0 0 0 3px var(--field)}
-.field label{font-weight:600;color:#fff}
-.field input,.field select{background:var(--field);border:1px solid var(--line);border-radius:8px;color:#fff}
-.field input::placeholder{color:#8a8a8a}
-.sugg{border-color:var(--line)}.sugg button{background:var(--field);color:#fff}.sugg button:hover{background:#13203f}
-.ok{background:#13203f}
-.examples{background:#161616}.examples svg{background:#222}
-.nav{background:#111;border-top:1px solid #2a2a2a}
-.nav button{background:transparent;border:2px solid #3a3a3a;color:#fff;border-radius:10px}
-.nav .next{background:var(--blue);border-color:var(--blue);color:#fff;text-transform:uppercase;letter-spacing:.02em}
-.nav .next:hover:not(:disabled){background:var(--blue2);border-color:var(--blue2)}
-.big{border:2px solid var(--orange);border-radius:10px;background:#0b0b0b}
-.big .rng{color:#fff}.big .est{color:var(--orange);font-weight:700}
-.big .mo{color:#fff;font-size:16px;font-weight:600;margin-top:2px}
-.reb{background:var(--orange);border-radius:10px}
-.box{background:#161616;border:1px solid #262626;border-radius:10px}
-.sum div{border-bottom-color:var(--line)}.sum button{color:var(--bl)}
-.cta#book{background:var(--blue)}
-@media (max-width:560px){.overlay{padding:0}.modal{width:100%;height:100%;max-height:none;border-radius:0;border:0}.logo{--h:34px}.brandrow{gap:10px}.brandrow .iq{font-size:16px;padding-left:10px}.stages div{font-size:0}.stages div i{margin-bottom:0}.body h2{font-size:22px}}
-/* embed mode: page shown inside the website's pop-up frame */
-html.embed body{background:transparent}html.embed .site{display:none}
-html.embed .overlay{display:flex;padding:0;background:transparent}html.embed .modal{width:100%;height:100vh;border-radius:0;border:0;box-shadow:none}
-</style>
 </head>
 <body>
 
@@ -461,5 +416,51 @@ function start(d){if(d&&typeof d==='object'&&'step' in d)S=Object.assign(S,d);$(
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
+
+<style>
+/* Website look (homestarhvac.ca, checked 2026-12-19): black sections, royal blue #134FD1 buttons, orange #F58415 accents, Bai Jamjuree headings, Inter text, 10px corners, dark form fields */
+body{font:16px/1.55 Inter,system-ui,sans-serif;background:var(--bg)}
+h1,h2,h3,.body h2,.brandrow .iq,.big .rng,.big .est{font-family:"Bai Jamjuree",Inter,sans-serif}
+.site header{background:#111;border-bottom:0}.site header .brand{color:#fff}
+.hero{background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)),#1b2433;min-height:60vh}
+.hero h1{color:#fff}.hero h1 em{color:var(--orange);font-style:normal}
+.cta{background:var(--blue);border-radius:10px;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+.cta:hover{background:var(--blue2)}
+.overlay{background:rgba(0,0,0,.7)}
+.modal{background:var(--card);border-radius:10px;border:1px solid #2a2a2a;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.mhead{background:#111;border-bottom:4px solid var(--orange);padding:12px 18px}
+.brandrow{display:flex;align-items:center;gap:14px}
+.brandrow .logo{display:block;flex:none;position:relative;overflow:hidden;--h:42px;height:var(--h);width:calc(var(--h)*971/210)}
+.brandrow .logo img{position:absolute;height:calc(var(--h)*585/210);width:auto;top:calc(var(--h)*-170/210);left:calc(var(--h)*-18/210);max-width:none}
+.brandrow .iq{font-weight:700;font-size:20px;color:#fff;border-left:2px solid var(--orange);padding-left:14px;line-height:1.1;white-space:nowrap}
+.trust{color:#d6d6d6;margin-top:4px}.x{color:#fff}
+.stages .done i{background:var(--blue)}.stages .now i{background:var(--orange)}.stages .now{color:#fff}
+.body h2{font-size:26px;font-weight:700;color:#fff}
+.opt{background:var(--field);border:2px solid var(--line);border-radius:10px;color:#fff}
+.opt:hover{border-color:#4a4a4a}
+.opt.sel{border-color:var(--blue2);background:#13203f}
+.check .opt.sel::before{background:var(--blue2);border-color:var(--blue2);box-shadow:inset 0 0 0 3px var(--field)}
+.field label{font-weight:600;color:#fff}
+.field input,.field select{background:var(--field);border:1px solid var(--line);border-radius:8px;color:#fff}
+.field input::placeholder{color:#8a8a8a}
+.sugg{border-color:var(--line)}.sugg button{background:var(--field);color:#fff}.sugg button:hover{background:#13203f}
+.ok{background:#13203f}
+.examples{background:#161616}.examples svg{background:#222}
+.nav{background:#111;border-top:1px solid #2a2a2a}
+.nav button{background:transparent;border:2px solid #3a3a3a;color:#fff;border-radius:10px}
+.nav .next{background:var(--blue);border-color:var(--blue);color:#fff;text-transform:uppercase;letter-spacing:.02em}
+.nav .next:hover:not(:disabled){background:var(--blue2);border-color:var(--blue2)}
+.big{border:2px solid var(--orange);border-radius:10px;background:#0b0b0b}
+.big .rng{color:#fff}.big .est{color:var(--orange);font-weight:700}
+.big .mo{color:#fff;font-size:16px;font-weight:600;margin-top:2px}
+.reb{background:var(--orange);border-radius:10px}
+.box{background:#161616;border:1px solid #262626;border-radius:10px}
+.sum div{border-bottom-color:var(--line)}.sum button{color:var(--bl)}
+.cta#book{background:var(--blue)}
+@media (max-width:560px){.overlay{padding:0}.modal{width:100%;height:100%;max-height:none;border-radius:0;border:0}.brandrow .logo{--h:34px}.brandrow{gap:10px}.brandrow .iq{font-size:16px;padding-left:10px}.stages div{font-size:0}.stages div i{margin-bottom:0}.body h2{font-size:22px}}
+/* embed mode: page shown inside the website's pop-up frame */
+html.embed body{background:transparent}html.embed .site{display:none}
+html.embed .overlay{display:flex;padding:0;background:transparent}html.embed .modal{width:100%;height:100vh;border-radius:0;border:0;box-shadow:none}
+</style>
 </body>
 </html>
