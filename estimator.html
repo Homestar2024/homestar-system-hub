@@ -532,6 +532,29 @@ html.embed .overlay{display:flex;padding:0;background:transparent}html.embed .mo
 .opt{flex-direction:column;justify-content:flex-start;align-items:center;text-align:center}.check .opt{flex-direction:row;align-items:flex-start;text-align:left}
 .rebs{margin:14px 0 10px;padding:14px 16px;border:2px solid var(--orange);border-radius:10px;background:#0b0b0b}.rebs h3{margin:0 0 10px;font-size:18px;color:#fff}.rcard{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #2a2a2a}.rcard:first-of-type{border-top:0}.rcard b{display:block;color:#fff;font-size:16px}.rcard small{display:block;color:var(--soft);font-size:13px;margin-top:2px}.ramt{flex:none;color:var(--orange);font-weight:700;font-size:20px;font-family:"Bai Jamjuree",Inter,sans-serif;text-align:right}.rnote{margin:8px 0 0;color:var(--soft);font-size:12px}
 @media (prefers-color-scheme: dark){.grev{background:#1c1c1c;color:#e8e8e8;border:1px solid #2e2e2e;box-shadow:none}.grev blockquote{color:#e8e8e8}.grev figcaption,.gsrc{color:#b0b0b0}}
+
+/* Light mode (Calvin 2026-12-20): follows the visitor's phone/computer setting */
+@media (prefers-color-scheme: light){
+:root{color-scheme:light;--bg:#f4f5f7;--card:#ffffff;--field:#ffffff;--ink:#111111;--soft:#5f6368;--line:#d5d9e0;--tint:#eaf0ff;--bl:#134fd1}
+.site header{background:#fff}.site header .brand{color:#111}
+.modal{border-color:#e3e6ea;box-shadow:0 24px 70px rgba(0,0,0,.25)}
+.mhead{background:#fff}.brandrow .iq{color:#111}.trust{color:#444}.x{color:#111}
+.stages .now{color:#111}.body h2{color:#111}
+.opt{color:#111}.opt:hover{border-color:#9aa3b2}.opt.sel{background:#eaf0ff}
+.check .opt.sel::before{box-shadow:inset 0 0 0 3px #fff}
+.field label{color:#111}.field input,.field select{color:#111}.field input::placeholder{color:#8a8f98}
+.sugg button{color:#111}.sugg button:hover{background:#eaf0ff}
+.ok{background:#eaf0ff}.warn{background:#fff1dc}
+.examples{background:#f1f3f6}.examples svg{background:#fff}
+.nav{background:#fff;border-top-color:#e3e6ea}.nav button{border-color:#c9ced6;color:#111}.nav .next{color:#fff}
+.big{background:#fff}.big .rng{color:#111}.big .mo{color:#111}
+.box{background:#f6f7f9;border-color:#e3e6ea}
+.arow.sel{background:#eaf0ff}.arow input{background:#fff;color:#111}
+.qty button{border-color:#c9ced6;background:#fff;color:#111}
+.ferr{color:#c0392b}
+.rebs{background:#fff}.rebs h3{color:#111}.rcard{border-top-color:#e3e6ea}.rcard b{color:#111}
+.grev{border:1px solid #e3e6ea;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+}
 </style>
 </body>
 </html>
