@@ -157,7 +157,7 @@ const ROOMS=[['10 × 10 ft',100],['12 × 12 ft',144],['12 × 16 ft',192],['14 ×
 const ISSUES=['High energy bills','Noisy equipment','Noisy vents','Hot + cold spots','Dusty air or allergies','Stuffy air or lingering smells','Damp air or window condensation','Frequent repairs','Getting old','None of these','Other'];
 const MATTERS=['Lower energy bills','Quieter equipment','Even temperatures','Summer cooling','Improved air quality','Humidity control','Control from my phone','Less visible indoor units','Long warranty','Maintenance plan','Reliability','Other'];
 
-let S={step:0,addr:'',addrOk:false,addrManual:false,town:'',lat:null,lon:null,siteID:'',own:'',age:'',htype:'',storeys:'',bsmt:'',sqft:'',sqband:'',stay:'',heat:'',ducts:'',eqage:'',want:'',rooms:'',roomsz:'',areas:{},otherName:'',heatOther:'',rebYes:'',hh:'',inc:'',fInc:'',fOther:'',fVal:'',issues:[],matters:[],issueOther:'',matterOther:'',style:'',styleTouched:false,when:'',first:'',last:'',phone:'',email:'',done:false,booked:false};
+let S={step:0,addr:'',addrOk:false,addrManual:false,town:'',lat:null,lon:null,siteID:'',own:'',age:'',htype:'',storeys:'',bsmt:'',sqft:'',sqband:'',stay:'',heat:'',ducts:'',eqage:'',want:'',rooms:'',roomsz:'',areas:{},otherName:'',heatOther:'',rebYes:'',hh:'',inc:'',fInc:'',fOther:'',fVal:'',issues:[],matters:[],issueOther:'',matterOther:'',style:'',styleTouched:false,when:'',first:'',last:'',phone:'',email:'',done:false,booked:false,hp:'',t0:0,leadId:'',quote:'',sentKey:''};
 
 const STAGES=['Your home','Current system','What you want','Your experience','Timeline + contact'];
 const hasDucts=()=>S.ducts==='Yes'||S.ducts==='I don\'t know';
@@ -239,7 +239,7 @@ function view(id){
  case 'style': if(!S.styleTouched) S.style=S.stay==='1–5 years'?'LU':S.stay==='6–10 years'?'BL':S.stay?'BT':'';
    return '<h2 id="qtitle">How do you like to decide?</h2><p class="hint">We picked one based on how long you plan to stay. Change it if you like.</p>'+tiles('style',[['LU','Lowest upfront cost','Best when you may move in a few years'],['BL','Balanced','Good efficiency at a fair price'],['BT','Best long-term value','Most savings and comfort over the years']]);
  case 'when': return '<h2 id="qtitle">When are you looking to get this work done?</h2>'+tiles('when',['Within 1 month','1–3 months','3–6 months','6–12 months']);
- case 'contact': return '<h2 id="qtitle">Where should we send your estimate?</h2><p class="hint">Your price shows on the next screen.</p>'+[['first','First name','given-name'],['last','Last name','family-name'],['phone','Phone','tel'],['email','Email','email']].map(f=>'<div class="field"><label for="'+f[0]+'">'+f[1]+'</label><input id="'+f[0]+'" autocomplete="'+f[2]+'" value="'+esc(S[f[0]])+'"'+(f[0]==='phone'?' inputmode="tel"':f[0]==='email'?' inputmode="email"':'')+'>'+(f[0]==='email'?'<p id="emailErr" class="ferr" role="alert">'+(mxBad()?MX_MSG:'')+'</p>':'')+'</div>').join('');
+ case 'contact': return '<h2 id="qtitle">Where should we send your estimate?</h2><p class="hint">Your price shows on the next screen.</p>'+[['first','First name','given-name'],['last','Last name','family-name'],['phone','Phone','tel'],['email','Email','email']].map(f=>'<div class="field"><label for="'+f[0]+'">'+f[1]+'</label><input id="'+f[0]+'" autocomplete="'+f[2]+'" value="'+esc(S[f[0]])+'"'+(f[0]==='phone'?' inputmode="tel"':f[0]==='email'?' inputmode="email"':'')+'>'+(f[0]==='email'?'<p id="emailErr" class="ferr" role="alert">'+(mxBad()?MX_MSG:'')+'</p>':'')+'</div>').join('')+'<input id="hp" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true" value="" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">';
  }
 }
 function valid(id){
@@ -434,7 +434,7 @@ document.addEventListener('click',e=>{
  const ed=e.target.closest('[data-edit]');
  if(ed){S.step=+ed.dataset.edit;S.returnToReview=true;render();save();return}
  if(e.target.id==='usetyped'&&S.addr.trim().length>8){S.addrOk=true;S.addrManual=true;S.town='';render();save();return}
- if(e.target.id==='book'){S.booked=true;render();save()}
+ if(e.target.id==='book'){S.booked=true;render();save();sendConsult()}
 });
 document.addEventListener('input',e=>{
  const id=e.target.id;if(!(id in S))return;
@@ -446,13 +446,35 @@ document.addEventListener('input',e=>{
  if(id==='sqft'){document.querySelectorAll('[data-k=sqband]').forEach(b=>{b.classList.remove('sel');b.setAttribute('aria-pressed','false')})}
  save();
 });
-$('next').addEventListener('click',()=>{const L=live();if(!valid(L[S.step].id))return;if(L[S.step].id==='contact'){S.done=true}else if(S.returnToReview){S.returnToReview=false;S.step=live().findIndex(s=>s.id==='review')}else S.step++;render();save();$('body').scrollTop=0});
+$('next').addEventListener('click',()=>{const L=live();if(!valid(L[S.step].id))return;if(L[S.step].id==='contact'){S.done=true;sendLead()}else if(S.returnToReview){S.returnToReview=false;S.step=live().findIndex(s=>s.id==='review')}else S.step++;render();save();$('body').scrollTop=0});
 $('back').addEventListener('click',()=>{if(S.done){S.done=false;S.booked=false}else if(S.step>0)S.step--;render();save()});
-$('open').addEventListener('click',()=>{$('ov').classList.add('on');render()});
-if(EMBED){$('ov').classList.add('on');render()}
+$('open').addEventListener('click',()=>{if(!S.t0)S.t0=Date.now();$('ov').classList.add('on');render()});
+if(EMBED){if(!S.t0)S.t0=Date.now();$('ov').classList.add('on');render()}
 $('close').addEventListener('click',()=>{if(EMBED){parent.postMessage({hsEstimator:'close'},'*')}else $('ov').classList.remove('on')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('ov').classList.remove('on')});
 
+/* ---- LEAD HOOKUP (Calvin 2026-12-20): See my estimate -> HQ (estimator-lead) once per set of answers; Book button -> consultation tag ---- */
+const LEAD_URL='https://ovkdrtxgemvnpflebrxh.supabase.co/functions/v1/estimator-lead';
+function leadAnswers(){const A=summary().map(r=>({q:r[0],a:r[1]}));
+ if(rebAny()&&S.rebYes){A.push({q:'Check rebate eligibility?',a:S.rebYes==='yes'?'Yes, please check':'No thank you'});
+  if(S.rebYes==='yes'){if(S.hh)A.push({q:'How many people live in your home?',a:S.hh});
+   const o=(opts,v)=>{const m=opts.find(x=>x[0]===v);return m?m[1]:''};
+   if(fedOk()&&S.inc)A.push({q:'Household after-tax income (2025)',a:o(incOpts(FED_BC[hhFed()]),S.inc)});
+   if(fortisOk()){if(S.fInc)A.push({q:'Household income before tax',a:o(incOpts(FORTIS_IQ[S.hh]),S.fInc)});
+    if(S.fOther)A.push({q:'Own any other property in B.C.?',a:S.fOther==='yes'?'Yes':'No'});
+    if(S.fVal)A.push({q:'BC Assessment value under $1.2 million?',a:{yes:'Yes',no:'No',ns:'Not sure'}[S.fVal]||''})}}}
+ return A}
+function leadPayload(){const sys=system(),rec=S.stay==='1–5 years'?'LU':S.stay==='6–10 years'?'BL':'BT',E=estimate(sys,rec);
+ return {action:'lead',hp:S.hp,t:S.t0?Date.now()-S.t0:0,page:(document.referrer||location.href).slice(0,300),
+  contact:{first:S.first.trim(),last:S.last.trim(),phone:S.phone,email:S.email.trim()},
+  address:{full:S.addr,town:S.town,lat:S.lat,lon:S.lon},answers:leadAnswers(),
+  estimate:{system:SYSNAME[sys],key:sys,lo:E.lo,hi:E.hi,around:E.est,monthly:Math.round(E.est*PAY)},
+  rebates:rebateList().map(r=>({name:r.who,amt:r.amt,desc:r.what}))}}
+function sendLead(){if(!window.fetch||location.protocol==='file:')return;
+ let p;try{p=leadPayload()}catch(e){return}
+ const key=JSON.stringify([p.contact,p.address,p.answers,p.estimate]);if(S.sentKey===key)return;S.sentKey=key;
+ fetch(LEAD_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(p)}).then(r=>r.json()).then(j=>{if(j&&j.lead){S.leadId=j.lead;S.quote=j.quote||'';save();if(S.booked)sendConsult()}else S.sentKey=''}).catch(()=>{S.sentKey=''})}
+function sendConsult(){if(!S.leadId||!window.fetch)return;fetch(LEAD_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'consult',lead:S.leadId})}).catch(()=>{})}
 function start(d){if(d&&typeof d==='object'&&'step' in d)S=Object.assign(S,d);$('ov').classList.add('on');render()}
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
