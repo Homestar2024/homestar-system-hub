@@ -355,7 +355,7 @@ function lookup(q){
    const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();
    if(my!==sSeq)return;
    lookupDown=false;
-   sugg=(j.features||[]).filter(f=>f.properties.matchPrecision==='CIVIC_NUMBER'||f.properties.matchPrecision==='UNIT').map(f=>({fullAddress:f.properties.fullAddress,town:f.properties.localityName,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],siteID:f.properties.siteID}));
+   sugg=(j.features||[]).filter(f=>['CIVIC_NUMBER','UNIT','BLOCK'].includes(f.properties.matchPrecision)).map(f=>({fullAddress:f.properties.fullAddress,town:f.properties.localityName,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],siteID:f.properties.siteID}));
    noMatch=!sugg.length&&q.trim().length>=8;
   }catch(e){if(my!==sSeq)return;lookupDown=true;sugg=[]}
   drawSugg();const m=$('addrmsg');if(m)m.innerHTML=addrMsg();
