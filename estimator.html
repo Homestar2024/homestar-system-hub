@@ -171,9 +171,9 @@ function wantOpts(){
 }
 const STEPS=[
  {st:0,id:'addr'},{st:0,id:'home'},{st:0,id:'stay'},
- {st:1,id:'heat'},{st:1,id:'ducts'},{st:1,id:'eqage'},
+ {st:1,id:'sys'},
  {st:2,id:'want'},{st:2,id:'areas',when:()=>S.want==='dl'},
- {st:3,id:'issues'},{st:3,id:'matters'},
+ {st:3,id:'exp'},
  {st:4,id:'when'},{st:4,id:'review'},{st:4,id:'contact'}
 ];
 const live=()=>STEPS.filter(s=>!s.when||s.when());
@@ -183,8 +183,11 @@ function tiles(key,opts,cls){return '<div class="grid '+(cls||'')+'">'+opts.map(
 /* Real 5-star Google reviews (Google Maps, copied 2026-12-20). One shows per step, changing as they go. */
 const REVIEWS=[["I hired them to install a ductless heat pump system for me. Communication was great, price was very competitive, and professionalism and execution was amazing. I would recommend them 100%.","Moslem N."],["Calvin and Jacob were excellent to work with. They were great communicators, were very clean and professional and went above and beyond installing a heat pump and fan in my house. Highly recommend!","Jennifer R."],["Calvin and Jacob were respectful, professional and knowledgeable. Will happily hire again!","Katie W."],["Incredible service, work, and consultation. Could not recommend highly enough.","Colin D."],["Calvin is great to work with. I wouldn't hesitate to recommend Homestar HVAC.","Sean K."],["Fantastic service, Calvin was a pleasure to deal with. Conscientious about being clean, punctual and thorough with all the work done until completion. 100% would hire again!","Stuart B."],["100% the best service and experience! Incredibly kind, insightful and resourceful, with all sorts of knowledge helping to get my system running more efficiently.","Barb R."],["Incredible service! Calvin knew our situation and helped us out very quickly! 10/10 would recommend to anyone looking for fast, friendly service!","Terry L."]];
 function reviewCard(){const r=REVIEWS[S.step%REVIEWS.length];return '<figure class="grev"><div class="gstars" aria-label="5 stars">★★★★★</div><blockquote>“'+esc(r[0])+'”</blockquote><figcaption>'+esc(r[1])+' · Google review</figcaption></figure>'}
+function asSub(h){return h.replace('<h2 id="qtitle">','<p class="sub">').replace('</h2>','</p>')}
 function view(id){
  switch(id){
+ case 'sys': return '<h2 id="qtitle">Your current system</h2>'+asSub(view('heat'))+asSub(view('ducts'))+asSub(view('eqage'));
+ case 'exp': return '<h2 id="qtitle">Your experience</h2>'+asSub(view('issues'))+asSub(view('matters'));
  case 'addr': return '<h2 id="qtitle">What is your home address?</h2><p class="hint">Start typing, then pick your address from the list.</p><div class="field"><label for="addr">Address</label><input id="addr" autocomplete="off" value="'+esc(S.addr)+'" placeholder="e.g. 1234 Anderton Rd, Comox"></div><div id="sugg"></div><div id="addrmsg">'+addrMsg()+'</div>';
  case 'own': return '<h2 id="qtitle">Do you own or rent your home?</h2>'+tiles('own',['I own it','I rent it','I\'m the landlord or property manager']);
  case 'review': return '<h2 id="qtitle">Does everything look right?</h2><p class="hint">Tap Edit to change anything before we work out your price.</p><div class="sum">'+summary().map(r=>'<div><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'<button type="button" data-edit="'+r[2]+'">Edit</button></b></div>').join('')+'</div>';
@@ -212,7 +215,7 @@ function valid(id){
  case 'addr': return S.addrOk; case 'own': return !!S.own; case 'review': return true; case 'home': return !!(S.htype&&S.own&&S.age&&S.storeys&&S.bsmt&&((+S.sqft>200)||S.sqband)); case 'htype': return !!S.htype; case 'age': return !!S.age; case 'storeys': return S.storeys&&S.bsmt;
  case 'sqft': return (+S.sqft>200)||!!S.sqband; case 'stay': return !!S.stay; case 'heat': return !!S.heat&&(S.heat!=='other'||S.heatOther.trim().length>1);
  case 'ducts': return !!S.ducts; case 'eqage': return !!S.eqage; case 'want': return !!S.want; case 'areas': return nAreas()>0;
- case 'issues': return S.issues.length>0; case 'matters': return S.matters.length>0; case 'style': return !!S.style; case 'when': return !!S.when;
+ case 'issues': return S.issues.length>0; case 'matters': return S.matters.length>0; case 'sys': return valid('heat')&&valid('ducts')&&valid('eqage'); case 'exp': return valid('issues')&&valid('matters'); case 'style': return !!S.style; case 'when': return !!S.when;
  case 'contact': return S.first.trim()&&S.last.trim()&&S.phone.replace(/\D/g,'').length>=10&&/\S+@\S+\.\S+/.test(S.email)&&!mxBad();
  }
 }
@@ -375,7 +378,7 @@ function lookup(q){
  },250);
 }
 function summary(){
- const hl=HEAT.find(x=>x[0]===S.heat),wl=wantOpts().find(x=>x[0]===S.want),idx=id=>{id={htype:'home',own:'home',age:'home',storeys:'home',sqft:'home'}[id]||id;return live().findIndex(s=>s.id===id)};
+ const hl=HEAT.find(x=>x[0]===S.heat),wl=wantOpts().find(x=>x[0]===S.want),idx=id=>{id={htype:'home',own:'home',age:'home',storeys:'home',sqft:'home',heat:'sys',ducts:'sys',eqage:'sys',issues:'exp',matters:'exp'}[id]||id;return live().findIndex(s=>s.id===id)};
  const rows=[['Address',S.addr,idx('addr')],['Home type',S.htype,idx('htype')],['Own or rent',S.own,idx('own')],['Home age',S.age,idx('age')],['Levels',S.storeys+(S.bsmt&&S.bsmt!=='No basement'?', basement':''),idx('storeys')],['Size',+S.sqft>200?Number(S.sqft).toLocaleString('en-CA')+' sq ft':S.sqband+' sq ft',idx('sqft')],['Staying',S.stay,idx('stay')],['Heats with',S.heat==='other'&&S.heatOther.trim()?S.heatOther.trim():(hl?hl[1]:''),idx('heat')],['Ductwork',S.ducts,idx('ducts')],['Equipment age',S.eqage,idx('eqage')],['Looking for',wl?wl[1]:'',idx('want')]];
  if(S.want==='dl') rows.push(['Areas',AREAS.filter(([k])=>S.areas[k]).map(([k,l])=>S.areas[k]+' × '+(k==='oth'&&S.otherName.trim()?S.otherName.trim():l)).join(', '),idx('areas')]);
  rows.push(['Noticed',S.issues.join(', '),idx('issues')],['Important',S.matters.join(', '),idx('matters')],['Timing',S.when,idx('when')]);
