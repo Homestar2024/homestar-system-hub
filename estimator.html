@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homestar online estimator v1</title>
+<meta name="claude:search" content="A clickable prototype of a home heating and cooling online estimator that opens as a pop-up over a website homepage. Homeowners step through questions about their home, current heating system, what they want and what matters to them, then enter contact details to see price ranges by tier, monthly payments and suggested add-ons. Similar to an instant quote or HVAC price calculator wizard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--blue:#174fd0;--orange:#f88312;--bg:light-dark(#ffffff,#0f1524);--card:light-dark(#ffffff,#18213a);--ink:light-dark(#14213d,#eef2fb);--soft:light-dark(#5b6577,#a9b3c7);--line:light-dark(#dfe4ee,#2c3654);--tint:light-dark(#eef3ff,#1d2a4d);--bl:light-dark(#174fd0,#7ea2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.site header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:20px;color:var(--bl)}.brand b{color:var(--orange)}
+.site header span{font-size:14px;color:var(--soft)}
+.hero{background:var(--blue);color:#fff;padding:56px 24px 64px;min-height:46vh}
+.hero div{max-width:1100px;margin:auto}
+.hero h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;max-width:16ch}
+.hero p{max-width:52ch;margin:0 0 24px;opacity:.92}
+.cta{background:var(--orange);color:#fff;border:0;border-radius:10px;padding:14px 26px;font-weight:600;font-size:17px;cursor:pointer;min-height:48px}
+.cta:focus-visible,.opt:focus-visible,.nav button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.note{font-size:13px;color:var(--soft);max-width:1100px;margin:14px auto;padding:0 24px}
+</style>
+<div class="site">
+  <header><div class="brand">Homestar <b>HVAC</b></div><span>Mockup of the homepage behind the pop-up</span></header>
+  <section class="hero"><div>
+    <h1>Know your price before anyone visits</h1>
+    <p>Answer a few questions about your home and get an instant estimate for a new heat pump or furnace, with payments and the add-ons that fit you.</p>
+    <button class="cta" id="open" type="button">Get an instant quote</button>
+  </div></section>
+  <p class="note">Version 1 test page. Nothing you enter here is sent anywhere yet.</p>
+</div>
+
+<style>
+.overlay{position:fixed;inset:0;background:rgba(10,18,40,.55);display:none;align-items:center;justify-content:center;padding:12px;z-index:9}
+.overlay.on{display:flex}
+.modal{background:var(--card);width:min(720px,100%);height:min(680px,94vh);display:flex;flex-direction:column;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.mhead{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line)}
+.mhead .brand{font-size:17px}
+.x{background:none;border:0;font-size:26px;line-height:1;cursor:pointer;color:var(--soft);width:44px;height:44px}
+.stages{display:flex;gap:6px;padding:12px 20px 0}
+.trust{font-size:13px;color:var(--soft);margin-top:2px}.stars{color:#f5b301;letter-spacing:1px}
+.prog{font-size:13px;color:var(--soft);padding:6px 20px 0}
+.sum{display:grid;gap:0}.sum div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.sum span{color:var(--soft)}.sum b{font-weight:600;text-align:right}.sum button{background:none;border:0;color:var(--bl);cursor:pointer;font:inherit;font-size:14px;padding:0 0 0 8px;min-height:32px}
+.reb{background:var(--orange);color:#fff;border-radius:12px;padding:14px 16px;margin:0 0 14px;font-weight:600;font-size:17px}
+.stages div{flex:1;font-size:12px;color:var(--soft)}
+.stages i{display:block;height:5px;border-radius:3px;background:var(--line);margin-bottom:5px}
+.stages .done i{background:var(--blue)}.stages .now i{background:var(--orange)}.stages .now{color:var(--ink);font-weight:600}
+.body{padding:20px;overflow:auto;flex:1}
+.body h2{font-size:24px;line-height:1.2;margin:0 0 6px}
+.hint{color:var(--soft);font-size:14px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.opt{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:12px;text-align:left;cursor:pointer;min-height:56px;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.opt svg{width:56px;height:40px}
+.opt.sel{border-color:var(--blue);background:var(--tint)}
+.opt small{color:var(--soft);font-size:13px}
+.check .opt{flex-direction:row;align-items:center;gap:10px}
+.check .opt::before{content:"";flex:none;width:20px;height:20px;border:2px solid var(--line);border-radius:5px}
+.check .opt.sel::before{background:var(--blue);border-color:var(--blue);box-shadow:inset 0 0 0 3px var(--card)}
+.sub{margin:18px 0 8px;font-weight:600}
+.field{display:grid;gap:6px;margin-bottom:12px}
+.field label{font-size:14px;font-weight:500}
+.field select{border:2px solid var(--line);border-radius:10px;padding:12px;font-size:16px;background:var(--card);width:100%;min-height:48px}
+.field input{border:2px solid var(--line);border-radius:10px;padding:12px;font-size:16px;background:var(--card);width:100%}
+.sugg{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:-4px}
+.sugg button{display:block;width:100%;text-align:left;padding:12px;border:0;border-bottom:1px solid var(--line);background:var(--card);cursor:pointer;min-height:44px}
+.sugg button:hover{background:var(--tint)}
+.linkbtn{background:none;border:0;color:var(--bl);text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+.ok{background:var(--tint);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.warn{background:light-dark(#fff2e3,#3a2a14);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.examples{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;padding:12px;border-radius:12px;background:var(--tint)}
+.examples figure{margin:0;text-align:center;font-size:13px;color:var(--soft)}
+.examples svg{width:150px;height:90px;display:block;background:var(--card);border-radius:8px}
+.nav{display:flex;justify-content:space-between;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}
+.nav button{border-radius:10px;padding:12px 22px;min-height:48px;cursor:pointer;font-weight:600;border:2px solid var(--line);background:var(--card)}
+.nav .next{background:var(--orange);border-color:var(--orange);color:#fff}
+.nav .next:disabled{opacity:.45;cursor:not-allowed}
+.proto{font-size:13px;color:var(--soft);margin-top:12px}
+</style>
+<div class="overlay" id="ov" role="dialog" aria-modal="true" aria-labelledby="qtitle">
+  <div class="modal">
+    <div class="mhead"><div><div class="brand">Homestar <b>HVAC</b> · Instant estimate</div><div class="trust"><span class="stars">★★★★★</span> 5.0 · 80+ Google reviews</div></div><button class="x" id="close" type="button" aria-label="Close">×</button></div>
+    <div class="stages" id="stages"></div><div class="prog" id="prog"></div>
+    <div class="body" id="body"></div>
+    <div class="nav" id="nav"><button type="button" id="back">Back</button><button type="button" class="next" id="next">Next</button></div>
+  </div>
+</div>
+
+<style>
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:10px 0 18px}
+.tier{border:2px solid var(--line);border-radius:14px;padding:14px;position:relative}
+.tier.rec{border-color:var(--orange)}
+.tier .badge{position:absolute;top:-11px;left:12px;background:var(--orange);color:#fff;font-size:12px;font-weight:600;padding:2px 10px;border-radius:20px}
+.tier h3{margin:4px 0 2px;font-size:17px}
+.tier .price{font-size:22px;font-weight:700;color:var(--bl);line-height:1.2}
+.tier .mo{font-size:14px;color:var(--soft)}
+.big{border:2px solid var(--orange);border-radius:14px;padding:16px;margin:10px 0 14px}
+.big .lbl{font-size:14px;color:var(--soft)}
+.big .rng{font-size:clamp(24px,5vw,32px);font-weight:700;color:var(--bl);line-height:1.15}
+.big .est{font-size:clamp(28px,6vw,38px);font-weight:700;color:var(--orange);line-height:1.15}
+.big .mo{font-size:14px;color:var(--soft)}
+.tag{background:var(--orange);color:#fff;font-size:11px;padding:1px 8px;border-radius:20px;margin-left:4px}
+.box{border-radius:12px;padding:14px;margin-bottom:12px;background:var(--tint)}
+.box h3{margin:0 0 8px;font-size:16px}
+.addons{display:grid;gap:8px}
+.addons div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:6px;font-size:15px}
+.addons small{display:block;color:var(--soft);font-size:13px}
+.wf{width:100%;border-collapse:collapse;font-size:14px}
+.wf td,.wf th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}.wf td:first-child,.wf th:first-child{text-align:left}
+</style>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(n).toLocaleString('en-CA');
+const PAY=163/11276; /* payment factor from the PowerPoint price book (DHP018LU $11,276 -> $163/mo) */
+
+/* Price Book Builder, Equipment Install Housecall Pro sheet, 2026-12-19 (rounded to dollars, as in the PowerPoint) */
+const SZ=[1.5,2,2.5,3,3.5,4,5];
+const P={
+ dhp:{LU:[11276,11276,11961,13046,13310,13310,13827],BL:[13075,13531,13125,13640,14064,14064,14647],BT:[14874,15787,17344,17961,17961,20103,null]},
+ df:{LU:[14466,14727,15506,16038,16980,17999,19139],BL:[15016,15146,16199,16587,18114,18658,20148],BT:[15566,15566,16892,17137,19249,19317,21157]},
+ ac:{LU:[9180,9420,9832,10131,11014,11444,12332],BL:[10765,10765,11082,11736,13283,12565,13552],BT:[11849,11849,12425,12743,14537,13607,15557]},
+ gf:{LU:[7219,7375,7375,7482,8170,8307],BL:[7765,7876,7876,8054,8743,8822],BT:[8824,8936,8990,9303,9874,10120]},
+ sd:{LU:[5808,6653,6452,6875,7514,7923],BL:[7073,7167,7771,8554,9228,9228],BT:[8190,8498,10214,10897,10433,12213]},
+ md:{LU:[9719,10348,11288,12572],BL:[11608,12651,14026,14985],BT:[13182,14052,16299,16039]}
+};
+const HEAD={LU:1476,BL:1693,BT:2276};
+/* New ductwork systems (no ducts now): ducted heat pump package cost (Price Book Builder cost column) + $2,000 ductwork,
+   7% PST on materials, + 40 crew hours (Calvin + Jacob) at $266.82/h, priced to 12% net, + 3% card fee */
+const DHPCOST={LU:[6509.82,6509.82,7056.64,7923.04,8133.94,8133.94,8547.00],BL:[6549.72,6827.50,7435.12,8397.28,8735.86,8735.86,9201.74],BT:[9383.24,10111.52,11355.32,11847.44,11847.44,13557.80,null]};
+const DUCT_MAT=2000,DUCT_HRS=40,CREW_RATE=266.82,PST=1.07,NET=0.12,CARD=1.03;
+const dnPrice=c=>c==null?null:Math.round(((c+DUCT_MAT)*PST+DUCT_HRS*CREW_RATE)/(1-NET)*CARD);
+P.dn={LU:DHPCOST.LU.map(dnPrice),BL:DHPCOST.BL.map(dnPrice),BT:DHPCOST.BT.map(dnPrice)};
+const TIERS=[['LU','Lowest Upfront'],['BL','Balanced'],['BT','Best Long-Term Value']];
+const WF={gf:[998,1509,2894,3794],ac:[1292,2199,4119,5085],df:[1426,2703,5023,5691],dhp:[1243,1929,3326,4082],sd:[1096,1544,2576,3154],md:[1426,2072,3579,4537]};
+const SYSNAME={dn:'Ducted heat pump with new ductwork',dhp:'Ducted heat pump',df:'Dual fuel (heat pump + furnace)',ac:'Air conditioner add-on',gf:'New gas furnace',sd:'Ductless heat pump (single zone)',md:'Ductless heat pump (multi-zone)'};
+
+const ICON={
+ base:'<svg viewBox="0 0 56 40"><rect x="2" y="30" width="52" height="6" fill="#174fd0"/><rect x="6" y="18" width="44" height="10" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M10 23h36" stroke="#f88312" stroke-width="2"/></svg>',
+ efurn:'<svg viewBox="0 0 56 40"><rect x="18" y="2" width="20" height="36" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M22 10h12M22 14h12" stroke="#5b6577" stroke-width="2"/><path d="M28 22l-4 7h5l-3 6" stroke="#f88312" stroke-width="2" fill="none"/></svg>',
+ boiler:'<svg viewBox="0 0 56 40"><rect x="4" y="6" width="16" height="28" rx="3" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M26 12h26M26 20h26M26 28h26" stroke="#174fd0" stroke-width="3"/><path d="M30 10v20M38 10v20M46 10v20" stroke="#5b6577" stroke-width="2"/></svg>',
+ gas:'<svg viewBox="0 0 56 40"><rect x="18" y="2" width="20" height="36" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M28 32c-5 0-7-4-5-8 1-2 3-3 3-6 3 2 5 4 5 8 0 3-1 6-3 6z" fill="#f88312"/></svg>',
+ propane:'<svg viewBox="0 0 56 40"><rect x="6" y="6" width="16" height="30" rx="8" fill="none" stroke="#5b6577" stroke-width="2"/><rect x="30" y="2" width="20" height="36" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M40 32c-4 0-6-3-4-7 1-2 2-3 2-5 3 2 4 4 4 7 0 3-1 5-2 5z" fill="#f88312"/></svg>',
+ oil:'<svg viewBox="0 0 56 40"><rect x="2" y="14" width="22" height="22" rx="4" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M13 18c-3 4-4 6-4 8a4 4 0 008 0c0-2-1-4-4-8z" fill="#5b6577"/><rect x="32" y="2" width="20" height="36" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/></svg>',
+ hpdl:'<svg viewBox="0 0 56 40"><rect x="4" y="10" width="48" height="16" rx="5" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M10 22h36" stroke="#174fd0" stroke-width="2"/><path d="M18 30c0 3 4 3 4 6M30 30c0 3 4 3 4 6" stroke="#f88312" stroke-width="1.5" fill="none"/></svg>',
+ hpdu:'<svg viewBox="0 0 56 40"><rect x="6" y="6" width="44" height="30" rx="3" fill="none" stroke="#5b6577" stroke-width="2"/><circle cx="22" cy="21" r="10" fill="none" stroke="#174fd0" stroke-width="2"/><path d="M22 11v20M12 21h20" stroke="#174fd0" stroke-width="1.5"/><path d="M38 12v18M43 12v18" stroke="#5b6577" stroke-width="2"/></svg>',
+ other:'<svg viewBox="0 0 56 40"><circle cx="28" cy="20" r="14" fill="none" stroke="#5b6577" stroke-width="2"/><text x="28" y="26" font-size="16" text-anchor="middle" fill="#5b6577" font-family="Poppins">?</text></svg>'
+};
+const EX0={
+ base:[['Baseboard heater along the wall','<svg viewBox="0 0 150 90"><rect x="0" y="70" width="150" height="20" fill="#e6e9f0"/><rect x="14" y="52" width="122" height="18" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M20 57h110M20 62h110M20 66h110" stroke="#c8ced9" stroke-width="2"/><rect x="118" y="55" width="12" height="7" rx="1" fill="#5b6577"/></svg>'],['Wall heater with a fan','<svg viewBox="0 0 150 90"><rect x="45" y="12" width="60" height="62" rx="4" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M53 22h44M53 28h44M53 34h44M53 40h44M53 46h44" stroke="#c8ced9" stroke-width="3"/><circle cx="75" cy="62" r="6" fill="none" stroke="#5b6577" stroke-width="2"/></svg>']],
+ efurn:[['Electric furnace with ducts','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M75 40l-6 10h8l-5 10" stroke="#f88312" stroke-width="3" fill="none"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
+ boiler:[['Hot water radiator','<svg viewBox="0 0 150 90"><rect x="30" y="20" width="90" height="50" rx="5" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M45 24v42M60 24v42M75 24v42M90 24v42M105 24v42" stroke="#c8ced9" stroke-width="4"/></svg>'],['Hot water baseboard (fins inside)','<svg viewBox="0 0 150 90"><rect x="0" y="70" width="150" height="20" fill="#e6e9f0"/><rect x="10" y="50" width="130" height="20" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M20 54v12M28 54v12M36 54v12M44 54v12M52 54v12M60 54v12M68 54v12M76 54v12M84 54v12M92 54v12M100 54v12M108 54v12M116 54v12M124 54v12" stroke="#c8ced9" stroke-width="2"/></svg>']]
+};
+EX={
+ base:EX0.base,
+ boiler:EX0.boiler,
+ efurn:[['Electric furnace with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><path d="M75 40l-6 10h8l-5 10" stroke="#f88312" stroke-width="3" fill="none"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
+ gas:[['Gas furnace with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><path d="M75 64c-7 0-10-6-7-12 2-3 4-4 4-9 4 3 7 6 7 12 0 5-2 9-4 9z" fill="#f88312"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
+ propane:[['Propane furnace with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><path d="M75 64c-7 0-10-6-7-12 2-3 4-4 4-9 4 3 7 6 7 12 0 5-2 9-4 9z" fill="#f88312"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
+ oil:[['Oil furnace with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><path d="M75 42c-5 7-7 10-7 14a7 7 0 0014 0c0-4-2-7-7-14z" fill="#5b6577"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
+ hpdl:[['Ductless wall-mounted unit','<svg viewBox="0 0 150 90"><rect x="20" y="22" width="110" height="34" rx="10" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M30 48h90" stroke="#c8ced9" stroke-width="3"/><circle cx="118" cy="32" r="2" fill="#174fd0"/></svg>'],['Outdoor unit','<svg viewBox="0 0 150 90"><rect x="30" y="14" width="90" height="62" rx="4" fill="#fff" stroke="#5b6577" stroke-width="2"/><circle cx="65" cy="45" r="22" fill="none" stroke="#174fd0" stroke-width="2"/><path d="M65 23v44M43 45h44" stroke="#174fd0" stroke-width="1.5"/><path d="M100 24v42M108 24v42" stroke="#c8ced9" stroke-width="3"/></svg>']],
+ hpdu:[['Air handler with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><circle cx="75" cy="50" r="10" fill="none" stroke="#174fd0" stroke-width="2"/></svg>'],['Floor vent that blows air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']]
+};
+const HEAT=[['base','Electric baseboards'],['efurn','Electric furnace'],['boiler','Electric boiler (hot water heating)'],['gas','Gas furnace'],['propane','Propane furnace'],['oil','Oil furnace'],['hpdl','Ductless heat pump'],['hpdu','Ducted heat pump'],['other','Other']];
+const ROOMS=[['10 × 10 ft',100],['12 × 12 ft',144],['12 × 16 ft',192],['14 × 16 ft',224],['16 × 20 ft',320],['20 × 20 ft',400],['20 × 24 ft',480],['24 × 30 ft',720],['30 × 30 ft',900],['30 × 40 ft (open main floor)',1200],['40 × 40 ft (open main floor)',1600],['Not sure',0]];
+const ISSUES=['High energy bills','Loud outdoor or indoor unit','Noisy vents','Hot + cold spots','Dusty air or allergies','Stuffy air or lingering smells','Damp air or window condensation','Frequent repairs','Getting old','None of these','Other'];
+const MATTERS=['Lower energy bills','Quieter equipment','Even temperatures','Summer cooling','Improved air quality','Humidity control','Control from my phone','Less visible indoor units','Long warranty','Maintenance plan','Reliability','Other'];
+
+let S={step:0,addr:'',addrOk:false,addrManual:false,town:'',lat:null,lon:null,siteID:'',own:'',age:'',htype:'',storeys:'',bsmt:'',sqft:'',sqband:'',stay:'',heat:'',ducts:'',eqage:'',want:'',rooms:'',roomsz:'',issues:[],matters:[],issueOther:'',matterOther:'',style:'',styleTouched:false,when:'',first:'',last:'',phone:'',email:'',done:false,booked:false};
+
+const STAGES=['Your home','Current system','What you want','Your experience','Timeline + contact'];
+const hasDucts=()=>S.ducts==='Yes'||S.ducts==='Not sure';
+const gasLike=()=>S.heat==='gas'||S.heat==='propane';
+function wantOpts(){
+  if(S.ducts==='No') return [['dl','Ductless heat pump','Wall, ceiling or floor units, no ducts needed'],['dn','Ducted heat pump with new ductwork','Since your home has no ductwork, we design and install it']];
+  const o=[['dhp','Ducted heat pump','Heating and cooling through your existing ducts']];
+  if(gasLike()) o.push(['df','Dual fuel system','Heat pump plus a gas furnace for the coldest days'],['gf','New furnace','Replace the furnace only']);
+  o.push(['ac','Add air conditioning','Cooling added to your existing system'],['ns','Not sure yet','We will recommend the best fit']);
+  return o;
+}
+const STEPS=[
+ {st:0,id:'addr'},{st:0,id:'htype'},{st:0,id:'own'},{st:0,id:'age'},{st:0,id:'storeys'},{st:0,id:'sqft'},{st:0,id:'stay'},
+ {st:1,id:'heat'},{st:1,id:'ducts'},{st:1,id:'eqage'},
+ {st:2,id:'want'},{st:2,id:'rooms',when:()=>S.want==='dl'},{st:2,id:'roomsz',when:()=>S.want==='dl'&&S.rooms==='1'},
+ {st:3,id:'issues'},{st:3,id:'matters'},
+ {st:4,id:'when'},{st:4,id:'review'},{st:4,id:'contact'}
+];
+const live=()=>STEPS.filter(s=>!s.when||s.when());
+
+function tiles(key,opts,cls){return '<div class="grid '+(cls||'')+'">'+opts.map(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o,sm=Array.isArray(o)&&o[2]?'<small>'+esc(o[2])+'</small>':'',ic=Array.isArray(o)&&o[3]?o[3]:'';const sel=Array.isArray(S[key])?S[key].includes(v):S[key]===v;return '<button type="button" class="opt'+(sel?' sel':'')+'" data-k="'+key+'" data-v="'+esc(v)+'" aria-pressed="'+sel+'">'+ic+'<span>'+esc(l)+'</span>'+sm+'</button>'}).join('')+'</div>'}
+
+function view(id){
+ switch(id){
+ case 'addr': return '<h2 id="qtitle">What is your home address?</h2><p class="hint">Start typing, then pick your address from the list.</p><div class="field"><label for="addr">Address</label><input id="addr" autocomplete="off" value="'+esc(S.addr)+'" placeholder="e.g. 1234 Anderton Rd, Comox"></div><div id="sugg"></div><div id="addrmsg">'+addrMsg()+'</div>';
+ case 'own': return '<h2 id="qtitle">Do you own or rent your home?</h2>'+tiles('own',['I own it','I rent it','I\'m the landlord or property manager']);
+ case 'review': return '<h2 id="qtitle">Does everything look right?</h2><p class="hint">Tap Edit to change anything before we work out your price.</p><div class="sum">'+summary().map(r=>'<div><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'<button type="button" data-edit="'+r[2]+'">Edit</button></b></div>').join('')+'</div>';
+ case 'htype': return '<h2 id="qtitle">What type of home do you have?</h2>'+tiles('htype',['Detached house','Townhouse or row house','Duplex or half duplex','Mobile or manufactured home','Condo or apartment']);
+ case 'age': return '<h2 id="qtitle">How old is your home?</h2><p class="hint">Your best guess is fine.</p>'+tiles('age',['Before 1980','1980–1999','2000–2014','2015 or newer']);
+ case 'storeys': return '<h2 id="qtitle">How many levels does your home have?</h2><p class="hint">For example, a downstairs and an upstairs is 2 levels.</p>'+tiles('storeys',['1 level','2 levels','3 levels','4 or more levels'])+'<p class="sub">Is one of those levels a basement?</p>'+tiles('bsmt',['No basement','Yes, unfinished','Yes, finished']);
+ case 'sqft': return '<h2 id="qtitle">About how big is your home?</h2><div class="field"><label for="sqft">Square footage (if you know it)</label><input id="sqft" inputmode="numeric" value="'+esc(S.sqft)+'" placeholder="e.g. 1850"></div><p class="sub">Not sure? Pick a range</p>'+tiles('sqband',['Under 1,000','1,000–2,000','2,000–3,000','3,000+']);
+ case 'stay': return '<h2 id="qtitle">How long do you plan to live in your home?</h2>'+tiles('stay',['1–5 years','6–10 years','11–15 years','Forever home']);
+ case 'heat': return '<h2 id="qtitle">What heats your home now?</h2><p class="hint">Pick the main one. Examples show up to help.</p>'+tiles('heat',HEAT.map(h=>[h[0],h[1],'',ICON[h[0]]]))+(EX[S.heat]?'<div class="examples">'+EX[S.heat].map(e=>'<figure>'+e[1]+'<figcaption>'+esc(e[0])+'</figcaption></figure>').join('')+'</div>':'');
+ case 'ducts': return '<h2 id="qtitle">Does your home have ductwork?</h2><p class="hint">Does warm air blow out of vents in the floor, wall or ceiling?</p>'+tiles('ducts',['Yes','No','Not sure'])+'<div class="examples"><figure>'+EX.efurn[1][1]+'<figcaption>Vent that blows air = ducts</figcaption></figure><figure>'+EX.base[0][1]+'<figcaption>Baseboard heater = no ducts</figcaption></figure></div>';
+ case 'eqage': return '<h2 id="qtitle">Current age of your heating equipment?</h2>'+tiles('eqage',['0–5 years','6–10 years','11–15 years','16–20 years','20+ years','Not sure']);
+ case 'want': return '<h2 id="qtitle">What are you looking for?</h2>'+(S.ducts==='No'?'<p class="hint">Since your home has no ductwork, here are your two paths.</p>':'')+tiles('want',wantOpts());
+ case 'rooms': return '<h2 id="qtitle">How many rooms or areas do you want to heat and cool?</h2><p class="hint">Each room gets its own indoor unit.</p>'+tiles('rooms',['1','2','3','4','5+']);
+ case 'roomsz': return '<h2 id="qtitle">About how big is that room?</h2><p class="hint">Width × length. This sizes your indoor unit. For an open area, pick the whole space.</p><div class="field"><label for="roomsz">Room size</label><select id="roomsz"><option value="">Choose a size</option>'+ROOMS.map(r=>'<option'+(S.roomsz===r[0]?' selected':'')+'>'+esc(r[0])+'</option>').join('')+'</select></div>';
+ case 'issues': return '<h2 id="qtitle">Anything you\'ve noticed with your current system?</h2><p class="hint">(Check all that apply)</p>'+tiles('issues',ISSUES.filter(x=>x!=='Noisy vents'||hasDucts()),'check')+(S.issues.includes('Other')?'<div class="field" style="margin-top:12px"><label for="issueOther">Tell us more</label><input id="issueOther" value="'+esc(S.issueOther)+'"></div>':'');
+ case 'matters': return '<h2 id="qtitle">What\'s important to you in a new system?</h2><p class="hint">(Check all that apply)</p>'+tiles('matters',MATTERS,'check')+(S.matters.includes('Other')?'<div class="field" style="margin-top:12px"><label for="matterOther">Tell us more</label><input id="matterOther" value="'+esc(S.matterOther)+'"></div>':'');
+ case 'style': if(!S.styleTouched) S.style=S.stay==='1–5 years'?'LU':S.stay==='6–10 years'?'BL':S.stay?'BT':'';
+   return '<h2 id="qtitle">How do you like to decide?</h2><p class="hint">We picked one based on how long you plan to stay. Change it if you like.</p>'+tiles('style',[['LU','Lowest upfront cost','Best when you may move in a few years'],['BL','Balanced','Good efficiency at a fair price'],['BT','Best long-term value','Most savings and comfort over the years']]);
+ case 'when': return '<h2 id="qtitle">When are you looking to get this work done?</h2>'+tiles('when',['Within 1 month','1–3 months','3–6 months','6–12 months']);
+ case 'contact': return '<h2 id="qtitle">Where should we send your estimate?</h2><p class="hint">Your price shows on the next screen.</p>'+[['first','First name','given-name'],['last','Last name','family-name'],['phone','Phone','tel'],['email','Email','email']].map(f=>'<div class="field"><label for="'+f[0]+'">'+f[1]+'</label><input id="'+f[0]+'" autocomplete="'+f[2]+'" value="'+esc(S[f[0]])+'"'+(f[0]==='phone'?' inputmode="tel"':f[0]==='email'?' inputmode="email"':'')+'></div>').join('');
+ }
+}
+function valid(id){
+ switch(id){
+ case 'addr': return S.addrOk; case 'own': return !!S.own; case 'review': return true; case 'htype': return !!S.htype; case 'age': return !!S.age; case 'storeys': return S.storeys&&S.bsmt;
+ case 'sqft': return (+S.sqft>200)||!!S.sqband; case 'stay': return !!S.stay; case 'heat': return !!S.heat;
+ case 'ducts': return !!S.ducts; case 'eqage': return !!S.eqage; case 'want': return !!S.want; case 'rooms': return !!S.rooms; case 'roomsz': return !!S.roomsz;
+ case 'issues': return S.issues.length>0; case 'matters': return S.matters.length>0; case 'style': return !!S.style; case 'when': return !!S.when;
+ case 'contact': return S.first.trim()&&S.last.trim()&&S.phone.replace(/\D/g,'').length>=10&&/\S+@\S+\.\S+/.test(S.email);
+ }
+}
+
+/* ---- estimate engine ---- */
+function system(){
+ const w=S.want;
+ if(w==='dl') return (S.rooms==='1')?'sd':'md';
+ if(w==='dn') return 'dn';
+ if(w==='ns') return 'dhp';
+ if(w==='gf'||w==='df'||w==='ac'||w==='dhp') return w;
+ return 'dhp';
+}
+/* Calvin's sizing rule: square feet x 16 = BTU load, 12,000 BTU per ton; round UP to the next size we sell */
+const SIZES={dn:SZ,dhp:SZ,df:SZ,ac:SZ,gf:[40,60,70,90,100,115],sd:[0.75,1,1.5,2,2.5,3],md:[1.5,2,3,4]};
+const BANDS={'Under 1,000':[600,1000],'1,000–2,000':[1000,2000],'2,000–3,000':[2000,3000],'3,000+':[3000,3750]};
+function span(st,sys){st=st||S;
+ if(sys==='sd'){const r=ROOMS.find(x=>x[0]===st.roomsz);if(r&&r[1])return [r[1],r[1]];return [150,600]} /* single zone: sized to the room, not the house */
+ if(+st.sqft>200)return [+st.sqft,+st.sqft];return BANDS[st.sqband]||[1000,2000]}
+function idxFor(sys,sqft){const s=SIZES[sys],L=sqft*16;
+ if(sys==='gf'){const i=s.findIndex(k=>k*1000*0.96>=L);return i<0?-1:i} /* furnace input x 96% output */
+ const t=L/12000;return s.findIndex(k=>k>=t-0.001)}
+function heads(st,t){st=st||S;return Math.max(0,(st.rooms==='5+'?5:+st.rooms)-2)*HEAD[t]}
+function price(sys,t,i,st){const v=P[sys][t][i];return v==null?null:v+(sys==='md'?heads(st,t):0)}
+function sizeName(sys,i){const k=SIZES[sys][i];return sys==='gf'?k+'k BTU':(k===0.75?'3/4':k)+' ton'}
+function estimate(sys,rec,st){
+ st=st||S;const [a,b]=span(st,sys),last=SIZES[sys].length-1;
+ let i=idxFor(sys,a),j=idxFor(sys,b),over=false;
+ if(j<0){j=last;over=true} if(i<0){i=last;over=true}
+ const vals=[];for(let k=i;k<=j;k++)for(const [t] of TIERS){const v=price(sys,t,k,st);if(v!=null)vals.push(v)}
+ let m=idxFor(sys,(a+b)/2);if(m<0)m=last;
+ /* if the recommended tier isn't sold at this size, use the nearest tier that is (never a smaller, undersized unit) */
+ let rt=rec,est=price(sys,rec,m,st);const ORDER={BT:['BL','LU'],BL:['BT','LU'],LU:['BL','BT']};
+ if(est==null)for(const t of ORDER[rec]){const v=price(sys,t,m,st);if(v!=null){est=v;rt=t;break}}
+ return {lo:Math.min(...vals),hi:Math.max(...vals),i,j,m,est,rt,over,loadA:a*16,loadB:b*16,
+  tiers:TIERS.map(([t,n])=>[t,n,price(sys,t,m,st)])};
+}
+const ADD={ /* [name, ducted price, ductless price] from the Price Book Builder add-ons */
+ seal:['Duct sealing package',399,null], conn:['Improved duct connections',150,null], rab:['Return air base upgrade',199,null], sup:['Additional supply or return',150,null],
+ stat:['Premium communicating thermostat',400,null], merv:['MERV 13 filter upgrade',150,null], hepa:['Whole home HEPA filtration',800,null], uvc:['UVC lamp air purifier',705,null],
+ hrv:['HRV (heat recovery ventilator)',5500,5500], fresh:['Fresh air duct',200,null], pfa:['Passive fresh air + bath fan interlock',null,250], bath:['Upgrade bath fan',null,750],
+ dehum:['Whole home dehumidifier',2600,null], surge:['Surge protection',120,120], wifi:['Smart WiFi thermostat',400,null], wmod:['WiFi module',null,150],
+ vis:['Ceiling cassette or floor console upgrade',null,1200], co:['Low level CO monitor',100,null], ductrep:['Partial duct replacement',1200,null]
+};
+function suggestions(){
+ /* one add-on per need, so different needs each get covered; what-matters picks outrank issues */
+ const sys=system(),dl=sys==='sd'||sys==='md',I=x=>S.issues.includes(x),M=x=>S.matters.includes(x),groups=[];
+ const g=(w,keys)=>groups.push([w,keys]);
+ if(gasLike()&&(sys==='df'||sys==='gf')) g(4,['co']);
+ if(M('Control from my phone')) g(3,['wifi','wmod']);
+ if(M('Less visible indoor units')) g(3,['vis']);
+ if(M('Improved air quality')||I('Dusty air or allergies')) g(M('Improved air quality')?3:2,['merv','hepa','uvc']);
+ if(M('Improved air quality')||I('Stuffy air or lingering smells')) g(M('Improved air quality')?3:2,dl?['pfa','hrv','bath']:['hrv','fresh']);
+ if(M('Humidity control')||I('Damp air or window condensation')) g(M('Humidity control')?3:2,dl?['bath','hrv']:['dehum','hrv']);
+ if(M('Reliability')||I('Frequent repairs')||I('Getting old')) g(M('Reliability')?3:2,['surge']);
+ if(M('Lower energy bills')||I('High energy bills')) g(M('Lower energy bills')?3:2,['seal']);
+ if(M('Even temperatures')||I('Hot + cold spots')) g(M('Even temperatures')?3:2,['sup','stat']);
+ if(I('Noisy vents')) g(2,['conn','rab','sup']);
+ if(S.age==='Before 1980'&&(I('Noisy vents')||I('Hot + cold spots'))) g(2,['ductrep']);
+ const ok=k=>dl?ADD[k][2]!=null:ADD[k][1]!=null,out=[];
+ groups.sort((x,y)=>y[0]-x[0]).forEach(([w,keys])=>{const k=keys.find(k=>ok(k)&&!out.includes(k));if(k)out.push(k)});
+ return out.slice(0,3).map(k=>[ADD[k][0],dl?ADD[k][2]:ADD[k][1]]);
+}
+function result(){
+ const sys=system(),rec=S.stay==='1–5 years'?'LU':S.stay==='6–10 years'?'BL':'BT',I=x=>S.issues.includes(x),M=x=>S.matters.includes(x),E=estimate(sys,rec);
+ const recName=TIERS.find(t=>t[0]===E.rt)[1],[a,b]=span(S,sys),n=x=>x.toLocaleString('en-CA');
+ const sizeTxt=(sys==='sd'?'Room ':'')+(a===b?n(a)+' sq ft × 16 = '+n(E.loadA)+' BTU → '+sizeName(sys,E.i):n(a)+'–'+n(b)+' sq ft × 16 = '+n(E.loadA)+'–'+n(E.loadB)+' BTU → '+(E.i===E.j?sizeName(sys,E.i):sizeName(sys,E.i)+' to '+sizeName(sys,E.j)))+(sys==='md'?' · '+(S.rooms==='5+'?'5+':S.rooms)+' indoor units':'');
+ let notes=[];
+ if(S.want==='dn') notes.push('Includes your heat pump and a new duct system designed for your home.');
+ if(S.want==='ns') notes.push('You weren\'t sure, so we priced the most common fit for homes with ducts: a ducted heat pump.');
+ if(S.want==='gf'&&M('Summer cooling')) notes.push('You want summer cooling: ask us about an air conditioner add-on or a dual fuel system instead of a furnace alone.');
+ if((sys==='sd'||sys==='md')&&(I('Hot + cold spots')||M('Even temperatures'))) notes.push('Got a cold room? Adding an indoor unit there is the surest fix.');
+ if(I('Loud outdoor or indoor unit')||M('Quieter equipment')) notes.push('Quiet matters to you: our Best Long-Term Value option has the quietest outdoor unit.');
+ if((I('High energy bills')||M('Lower energy bills'))&&(sys==='sd'||sys==='md')) notes.push('Lower bills matter to you: the higher-efficiency options save the most each year.');
+ if(E.rt!==rec) notes.push('Our '+TIERS.find(t=>t[0]===rec)[1]+' line doesn\'t come in the size your home needs, so this estimate uses '+TIERS.find(t=>t[0]===E.rt)[1]+'. We can quote a custom option at your home consultation.');
+ if(S.htype==='Condo or apartment') notes.push('In a condo or apartment, your strata may need to approve the outdoor unit location. We can help with that.');
+ if(E.over) notes.push('Your home is larger than our standard system sizes, so we\'ll design a custom system for you. The range shows our largest standard size.');
+ let h='<h2 id="qtitle">Your estimate, '+esc(S.first.trim())+'</h2><p class="hint">'+esc(SYSNAME[sys])+' · installed, before GST and rebates</p>';
+ h+='<div class="big"><div class="lbl">Expected price range</div><div class="rng">'+money(E.lo)+(E.hi>E.lo?' – '+money(E.hi):'')+'</div>'+
+   '<div class="lbl" style="margin-top:12px">Based on your selections, we estimate your system at around</div><div class="est">'+money(E.est)+'</div>'+
+   '<div class="mo">Our recommendation: '+esc(recName)+' · payments as low as '+money(E.est*PAY)+'/mo</div></div>'+
+   '<div class="reb">Your new system may qualify for provincial and federal rebates.</div>';
+ h+='<div class="box"><h3>Your three options</h3><div class="addons">'+E.tiers.map(([t,nm,v])=>'<div><span>'+esc(nm)+(t===rec?' <b class="tag">Recommended</b>':'')+'</span><b>'+(v==null?'Custom quote':money(v))+'</b></div>').join('')+'</div></div>';
+ if(notes.length) h+='<div class="box"><h3>Based on your answers</h3>'+notes.map(x=>'<p style="margin:0 0 6px">'+esc(x)+'</p>').join('')+'</div>';
+ h+=S.booked?'<div class="ok"><b>Request received.</b> We\'ll call you to book your home consultation.</div>':'<button type="button" class="cta" id="book" style="width:100%;margin-top:6px">Book your home consultation</button>';
+ h+='<p class="proto">This is an estimate. Proper equipment selection is based on a heat loss calculation, a duct evaluation and your home consultation.</p>';
+ return h;
+}
+/* ---- render ---- */
+function render(){
+ const L=live();if(S.step>=L.length)S.step=L.length-1;
+ const cur=S.done?null:L[S.step],st=S.done?5:cur.st;
+ $('stages').innerHTML=STAGES.map((n,i)=>'<div class="'+(i<st?'done':i===st?'now':'')+'"><i></i>'+n+'</div>').join('');
+ $('body').innerHTML=S.done?result():view(cur.id);
+ const left=S.done?0:L.length-S.step;$('prog').textContent=S.done?'':'Step '+(S.step+1)+' of '+L.length+' · about '+Math.max(1,Math.ceil(left*8/60))+' min left';
+ $('back').style.visibility=(S.step===0&&!S.done)?'hidden':'visible';
+ $('next').style.display=S.done?'none':'';
+ if(!S.done){$('next').textContent=cur.id==='contact'?'See my estimate':'Next';$('next').disabled=!valid(cur.id)}
+ if(!S.done&&cur.id==='addr')drawSugg();
+}
+/* Live address suggestions: BC Address Geocoder (free, Province of BC). Service area = mid-Vancouver Island box. */
+const AREA={w:-125.45,s:49.05,e:-123.75,n:50.15};
+const inArea=(lon,lat)=>lon>=AREA.w&&lon<=AREA.e&&lat>=AREA.s&&lat<=AREA.n;
+let sugg=[],sTimer=null,sSeq=0,lookupDown=false,noMatch=false;
+function addrMsg(){
+ if(S.addrOk&&!S.addrManual) return S.town?'<div class="ok">Great, we serve '+esc(S.town)+'.</div>':'<div class="warn">That address is outside our usual area (Campbell River to Nanaimo). You can still continue and we\'ll be in touch.</div>';
+ if(noMatch&&!lookupDown) return '<div class="warn">We can\'t find that address in our service area (Campbell River to Nanaimo). Check the spelling, or <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
+ if(lookupDown) return '<div class="warn">Address lookup isn\'t available right now. Type your full address and <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
+ return '';
+}
+function drawSugg(){
+ const box=$('sugg');if(!box)return;
+ if(S.addrOk||!sugg.length){box.innerHTML='';return}
+ box.innerHTML='<div class="sugg" role="listbox">'+sugg.map((f,i)=>'<button type="button" role="option" data-pick="'+i+'">'+esc(f.fullAddress)+'</button>').join('')+'</div>';
+}
+function lookup(q){
+ clearTimeout(sTimer);
+ if(q.trim().length<4){sugg=[];noMatch=false;drawSugg();return}
+ sTimer=setTimeout(async()=>{
+  const my=++sSeq;
+  try{
+   const u='https://geocoder.api.gov.bc.ca/addresses.json?autoComplete=true&maxResults=6&brief=false&minScore=60&locationDescriptor=parcelPoint&echo=false&bbox='+[AREA.w,AREA.s,AREA.e,AREA.n].join(',')+'&addressString='+encodeURIComponent(q);
+   const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();
+   if(my!==sSeq)return;
+   lookupDown=false;
+   sugg=(j.features||[]).filter(f=>f.properties.matchPrecision==='CIVIC_NUMBER'||f.properties.matchPrecision==='UNIT').map(f=>({fullAddress:f.properties.fullAddress,town:f.properties.localityName,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],siteID:f.properties.siteID}));
+   noMatch=!sugg.length&&q.trim().length>=8;
+  }catch(e){if(my!==sSeq)return;lookupDown=true;sugg=[]}
+  drawSugg();const m=$('addrmsg');if(m)m.innerHTML=addrMsg();
+ },250);
+}
+function summary(){
+ const hl=HEAT.find(x=>x[0]===S.heat),wl=wantOpts().find(x=>x[0]===S.want),idx=id=>live().findIndex(s=>s.id===id);
+ const rows=[['Address',S.addr,idx('addr')],['Home type',S.htype,idx('htype')],['Own or rent',S.own,idx('own')],['Home age',S.age,idx('age')],['Levels',S.storeys+(S.bsmt&&S.bsmt!=='No basement'?', basement':''),idx('storeys')],['Size',+S.sqft>200?Number(S.sqft).toLocaleString('en-CA')+' sq ft':S.sqband+' sq ft',idx('sqft')],['Staying',S.stay,idx('stay')],['Heats with',hl?hl[1]:'',idx('heat')],['Ductwork',S.ducts,idx('ducts')],['Equipment age',S.eqage,idx('eqage')],['Looking for',wl?wl[1]:'',idx('want')]];
+ if(S.want==='dl') rows.push(['Rooms',S.rooms,idx('rooms')]);
+ if(S.want==='dl'&&S.rooms==='1') rows.push(['Room size',S.roomsz,idx('roomsz')]);
+ rows.push(['Noticed',S.issues.join(', '),idx('issues')],['Important',S.matters.join(', '),idx('matters')],['Timing',S.when,idx('when')]);
+ return rows;
+}
+function save(){window.claude?.hot?.snapshot?.(()=>S)}
+
+document.addEventListener('click',e=>{
+ const o=e.target.closest('.opt');
+ if(o){const k=o.dataset.k,v=o.dataset.v;
+  if(Array.isArray(S[k])){const none=k==='issues'&&v==='None of these';let a=S[k];if(a.includes(v))a=a.filter(x=>x!==v);else{a=none?[v]:a.filter(x=>x!=='None of these').concat(v)}S[k]=a}
+  else{S[k]=v;if(k==='sqband')S.sqft='';if(k==='style')S.styleTouched=true;if(k==='rooms'&&v!=='1')S.roomsz='';if(k==='ducts'||k==='heat'){if(!wantOpts().some(w=>w[0]===S.want))S.want='';if(!hasDucts())S.issues=S.issues.filter(x=>x!=='Noisy vents')}}
+  render();save();
+  return}
+ const pk=e.target.closest('[data-pick]');
+ if(pk){noMatch=false;const f=sugg[+pk.dataset.pick];S.addr=f.fullAddress;S.addrOk=true;S.addrManual=false;S.lat=f.lat;S.lon=f.lon;S.siteID=f.siteID;S.town=inArea(f.lon,f.lat)?f.town:'';sugg=[];render();save();return}
+ const ed=e.target.closest('[data-edit]');
+ if(ed){S.step=+ed.dataset.edit;S.returnToReview=true;render();save();return}
+ if(e.target.id==='usetyped'&&S.addr.trim().length>8){S.addrOk=true;S.addrManual=true;S.town='';render();save();return}
+ if(e.target.id==='book'){S.booked=true;render();save()}
+});
+document.addEventListener('input',e=>{
+ const id=e.target.id;if(!(id in S))return;
+ S[id]=e.target.value;
+ if(id==='addr'){S.addrOk=false;S.addrManual=false;S.town='';S.lat=S.lon=null;S.siteID='';lookup(S.addr);const m=$('addrmsg');if(m)m.innerHTML=addrMsg()}
+ if(id==='sqft'&&+S.sqft>200)S.sqband='';
+ const L=live(),cur=L[S.step];if(cur)$('next').disabled=!valid(cur.id);
+ if(id==='sqft'){document.querySelectorAll('[data-k=sqband]').forEach(b=>{b.classList.remove('sel');b.setAttribute('aria-pressed','false')})}
+ save();
+});
+$('next').addEventListener('click',()=>{const L=live();if(!valid(L[S.step].id))return;if(L[S.step].id==='contact'){S.done=true}else if(S.returnToReview){S.returnToReview=false;S.step=live().findIndex(s=>s.id==='review')}else S.step++;render();save();$('body').scrollTop=0});
+$('back').addEventListener('click',()=>{if(S.done){S.done=false;S.booked=false}else if(S.step>0)S.step--;render();save()});
+$('open').addEventListener('click',()=>{$('ov').classList.add('on');render()});
+$('close').addEventListener('click',()=>$('ov').classList.remove('on'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('ov').classList.remove('on')});
+
+function start(d){if(d&&typeof d==='object'&&'step' in d)S=Object.assign(S,d);$('ov').classList.add('on');render()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
