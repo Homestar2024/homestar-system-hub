@@ -149,38 +149,15 @@ const TIERS=[['LU','Lowest Upfront'],['BL','Balanced'],['BT','Best Long-Term Val
 const WF={gf:[998,1509,2894,3794],ac:[1292,2199,4119,5085],df:[1426,2703,5023,5691],dhp:[1243,1929,3326,4082],sd:[1096,1544,2576,3154],md:[1426,2072,3579,4537]};
 const SYSNAME={dn:'Ducted heat pump with new ductwork',dhp:'Ducted heat pump',df:'Dual fuel (heat pump + furnace)',ac:'Air conditioner add-on',gf:'New gas furnace',sd:'Ductless heat pump (single zone)',md:'Ductless heat pump (multi-zone)'};
 
-const ICON={
- base:'<svg viewBox="0 0 56 40"><rect x="2" y="30" width="52" height="6" fill="#174fd0"/><rect x="6" y="18" width="44" height="10" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M10 23h36" stroke="#f88312" stroke-width="2"/></svg>',
- efurn:'<svg viewBox="0 0 56 40"><rect x="18" y="2" width="20" height="36" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M22 10h12M22 14h12" stroke="#5b6577" stroke-width="2"/><path d="M28 22l-4 7h5l-3 6" stroke="#f88312" stroke-width="2" fill="none"/></svg>',
- boiler:'<svg viewBox="0 0 56 40"><rect x="4" y="6" width="16" height="28" rx="3" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M26 12h26M26 20h26M26 28h26" stroke="#174fd0" stroke-width="3"/><path d="M30 10v20M38 10v20M46 10v20" stroke="#5b6577" stroke-width="2"/></svg>',
- gas:'<svg viewBox="0 0 56 40"><rect x="18" y="2" width="20" height="36" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M28 32c-5 0-7-4-5-8 1-2 3-3 3-6 3 2 5 4 5 8 0 3-1 6-3 6z" fill="#f88312"/></svg>',
- propane:'<svg viewBox="0 0 56 40"><rect x="6" y="6" width="16" height="30" rx="8" fill="none" stroke="#5b6577" stroke-width="2"/><rect x="30" y="2" width="20" height="36" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M40 32c-4 0-6-3-4-7 1-2 2-3 2-5 3 2 4 4 4 7 0 3-1 5-2 5z" fill="#f88312"/></svg>',
- oil:'<svg viewBox="0 0 56 40"><rect x="2" y="14" width="22" height="22" rx="4" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M13 18c-3 4-4 6-4 8a4 4 0 008 0c0-2-1-4-4-8z" fill="#5b6577"/><rect x="32" y="2" width="20" height="36" rx="2" fill="none" stroke="#5b6577" stroke-width="2"/></svg>',
- hpdl:'<svg viewBox="0 0 56 40"><rect x="4" y="10" width="48" height="16" rx="5" fill="none" stroke="#5b6577" stroke-width="2"/><path d="M10 22h36" stroke="#174fd0" stroke-width="2"/><path d="M18 30c0 3 4 3 4 6M30 30c0 3 4 3 4 6" stroke="#f88312" stroke-width="1.5" fill="none"/></svg>',
- hpdu:'<svg viewBox="0 0 56 40"><rect x="6" y="6" width="44" height="30" rx="3" fill="none" stroke="#5b6577" stroke-width="2"/><circle cx="22" cy="21" r="10" fill="none" stroke="#174fd0" stroke-width="2"/><path d="M22 11v20M12 21h20" stroke="#174fd0" stroke-width="1.5"/><path d="M38 12v18M43 12v18" stroke="#5b6577" stroke-width="2"/></svg>',
- other:'<svg viewBox="0 0 56 40"><circle cx="28" cy="20" r="14" fill="none" stroke="#5b6577" stroke-width="2"/><text x="28" y="26" font-size="16" text-anchor="middle" fill="#5b6577" font-family="Poppins">?</text></svg>'
-};
-const EX0={
- base:[['Baseboard heater along the wall','<svg viewBox="0 0 150 90"><rect x="0" y="70" width="150" height="20" fill="#e6e9f0"/><rect x="14" y="52" width="122" height="18" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M20 57h110M20 62h110M20 66h110" stroke="#c8ced9" stroke-width="2"/><rect x="118" y="55" width="12" height="7" rx="1" fill="#5b6577"/></svg>'],['Wall heater with a fan','<svg viewBox="0 0 150 90"><rect x="45" y="12" width="60" height="62" rx="4" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M53 22h44M53 28h44M53 34h44M53 40h44M53 46h44" stroke="#c8ced9" stroke-width="3"/><circle cx="75" cy="62" r="6" fill="none" stroke="#5b6577" stroke-width="2"/></svg>']],
- efurn:[['Electric furnace with ducts','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M75 40l-6 10h8l-5 10" stroke="#f88312" stroke-width="3" fill="none"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
- boiler:[['Hot water radiator','<svg viewBox="0 0 150 90"><rect x="30" y="20" width="90" height="50" rx="5" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M45 24v42M60 24v42M75 24v42M90 24v42M105 24v42" stroke="#c8ced9" stroke-width="4"/></svg>'],['Hot water baseboard (fins inside)','<svg viewBox="0 0 150 90"><rect x="0" y="70" width="150" height="20" fill="#e6e9f0"/><rect x="10" y="50" width="130" height="20" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M20 54v12M28 54v12M36 54v12M44 54v12M52 54v12M60 54v12M68 54v12M76 54v12M84 54v12M92 54v12M100 54v12M108 54v12M116 54v12M124 54v12" stroke="#c8ced9" stroke-width="2"/></svg>']]
-};
-EX={
- base:EX0.base,
- boiler:EX0.boiler,
- efurn:[['Electric furnace with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><path d="M75 40l-6 10h8l-5 10" stroke="#f88312" stroke-width="3" fill="none"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
- gas:[['Gas furnace with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><path d="M75 64c-7 0-10-6-7-12 2-3 4-4 4-9 4 3 7 6 7 12 0 5-2 9-4 9z" fill="#f88312"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
- propane:[['Propane furnace with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><path d="M75 64c-7 0-10-6-7-12 2-3 4-4 4-9 4 3 7 6 7 12 0 5-2 9-4 9z" fill="#f88312"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
- oil:[['Oil furnace with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><path d="M75 42c-5 7-7 10-7 14a7 7 0 0014 0c0-4-2-7-7-14z" fill="#5b6577"/></svg>'],['Floor vent that blows warm air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']],
- hpdl:[['Ductless wall-mounted unit','<svg viewBox="0 0 150 90"><rect x="20" y="22" width="110" height="34" rx="10" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M30 48h90" stroke="#c8ced9" stroke-width="3"/><circle cx="118" cy="32" r="2" fill="#174fd0"/></svg>'],['Outdoor unit','<svg viewBox="0 0 150 90"><rect x="30" y="14" width="90" height="62" rx="4" fill="#fff" stroke="#5b6577" stroke-width="2"/><circle cx="65" cy="45" r="22" fill="none" stroke="#174fd0" stroke-width="2"/><path d="M65 23v44M43 45h44" stroke="#174fd0" stroke-width="1.5"/><path d="M100 24v42M108 24v42" stroke="#c8ced9" stroke-width="3"/></svg>']],
- hpdu:[['Air handler with ductwork','<svg viewBox="0 0 150 90"><rect x="55" y="10" width="40" height="72" rx="3" fill="#fff" stroke="#5b6577" stroke-width="2"/><rect x="62" y="2" width="26" height="8" fill="#c8ced9"/><path d="M40 6h22M88 6h22" stroke="#c8ced9" stroke-width="6"/><circle cx="75" cy="50" r="10" fill="none" stroke="#174fd0" stroke-width="2"/></svg>'],['Floor vent that blows air','<svg viewBox="0 0 150 90"><rect x="35" y="40" width="80" height="22" rx="2" fill="#fff" stroke="#5b6577" stroke-width="2"/><path d="M42 46h66M42 51h66M42 56h66" stroke="#5b6577" stroke-width="2"/><path d="M60 34c0-8 8-8 8-16M80 34c0-8 8-8 8-16" stroke="#f88312" stroke-width="2" fill="none"/></svg>']]
-};
 const HEAT=[['base','Electric baseboards'],['efurn','Electric furnace'],['boiler','Electric boiler (hot water heating)'],['gas','Gas furnace'],['propane','Propane furnace'],['oil','Oil furnace'],['hpdl','Ductless heat pump'],['hpdu','Ducted heat pump'],['other','Other']];
+/* Ductless areas (Calvin 2026-12-19): each area = one indoor head. Head size = typical room size x 30 BTU/sq ft, rounded up to 9k/12k/18k (bedroom ~132 sq ft, primary ~224, living 300-400; family/TV and basement rooms set at 18k by Calvin). */
+const AREAS=[['bed','Bedroom','about 10 × 12 ft',9000],['pbed','Primary bedroom','about 14 × 16 ft',9000],['liv','Living room','about 15 × 20 ft',12000],['fam','Family or TV room','larger open space',18000],['rec','Basement or rec room','',18000],['off','Home office','',9000],['oth','Other','type the room name',12000]];
+const MDZ={LU:[3,4,5,6],BL:[3,4,5,6],BT:[2,3,4,5]},MDCAP=[18000,24000,36000,48000],CONNECT=1.3; /* max zones per outdoor size (Price Book Builder, Multi Zone sheet); heads may total up to 130% of outdoor capacity */
 const ROOMS=[['10 × 10 ft',100],['12 × 12 ft',144],['12 × 16 ft',192],['14 × 16 ft',224],['16 × 20 ft',320],['20 × 20 ft',400],['20 × 24 ft',480],['24 × 30 ft',720],['30 × 30 ft',900],['30 × 40 ft (open main floor)',1200],['40 × 40 ft (open main floor)',1600],['Not sure',0]];
-const ISSUES=['High energy bills','Loud outdoor or indoor unit','Noisy vents','Hot + cold spots','Dusty air or allergies','Stuffy air or lingering smells','Damp air or window condensation','Frequent repairs','Getting old','None of these','Other'];
+const ISSUES=['High energy bills','Noisy equipment','Noisy vents','Hot + cold spots','Dusty air or allergies','Stuffy air or lingering smells','Damp air or window condensation','Frequent repairs','Getting old','None of these','Other'];
 const MATTERS=['Lower energy bills','Quieter equipment','Even temperatures','Summer cooling','Improved air quality','Humidity control','Control from my phone','Less visible indoor units','Long warranty','Maintenance plan','Reliability','Other'];
 
-let S={step:0,addr:'',addrOk:false,addrManual:false,town:'',lat:null,lon:null,siteID:'',own:'',age:'',htype:'',storeys:'',bsmt:'',sqft:'',sqband:'',stay:'',heat:'',ducts:'',eqage:'',want:'',rooms:'',roomsz:'',issues:[],matters:[],issueOther:'',matterOther:'',style:'',styleTouched:false,when:'',first:'',last:'',phone:'',email:'',done:false,booked:false};
+let S={step:0,addr:'',addrOk:false,addrManual:false,town:'',lat:null,lon:null,siteID:'',own:'',age:'',htype:'',storeys:'',bsmt:'',sqft:'',sqband:'',stay:'',heat:'',ducts:'',eqage:'',want:'',rooms:'',roomsz:'',areas:{},otherName:'',heatOther:'',issues:[],matters:[],issueOther:'',matterOther:'',style:'',styleTouched:false,when:'',first:'',last:'',phone:'',email:'',done:false,booked:false};
 
 const STAGES=['Your home','Current system','What you want','Your experience','Timeline + contact'];
 const hasDucts=()=>S.ducts==='Yes'||S.ducts==='Not sure';
@@ -195,7 +172,7 @@ function wantOpts(){
 const STEPS=[
  {st:0,id:'addr'},{st:0,id:'htype'},{st:0,id:'own'},{st:0,id:'age'},{st:0,id:'storeys'},{st:0,id:'sqft'},{st:0,id:'stay'},
  {st:1,id:'heat'},{st:1,id:'ducts'},{st:1,id:'eqage'},
- {st:2,id:'want'},{st:2,id:'rooms',when:()=>S.want==='dl'},{st:2,id:'roomsz',when:()=>S.want==='dl'&&S.rooms==='1'},
+ {st:2,id:'want'},{st:2,id:'areas',when:()=>S.want==='dl'},
  {st:3,id:'issues'},{st:3,id:'matters'},
  {st:4,id:'when'},{st:4,id:'review'},{st:4,id:'contact'}
 ];
@@ -213,12 +190,11 @@ function view(id){
  case 'storeys': return '<h2 id="qtitle">How many levels does your home have?</h2><p class="hint">For example, a downstairs and an upstairs is 2 levels.</p>'+tiles('storeys',['1 level','2 levels','3 levels','4 or more levels'])+'<p class="sub">Is one of those levels a basement?</p>'+tiles('bsmt',['No basement','Yes, unfinished','Yes, finished']);
  case 'sqft': return '<h2 id="qtitle">About how big is your home?</h2><div class="field"><label for="sqft">Square footage (if you know it)</label><input id="sqft" inputmode="numeric" value="'+esc(S.sqft)+'" placeholder="e.g. 1850"></div><p class="sub">Not sure? Pick a range</p>'+tiles('sqband',['Under 1,000','1,000–2,000','2,000–3,000','3,000+']);
  case 'stay': return '<h2 id="qtitle">How long do you plan to live in your home?</h2>'+tiles('stay',['1–5 years','6–10 years','11–15 years','Forever home']);
- case 'heat': return '<h2 id="qtitle">What heats your home now?</h2><p class="hint">Pick the main one. Examples show up to help.</p>'+tiles('heat',HEAT.map(h=>[h[0],h[1],'',ICON[h[0]]]))+(EX[S.heat]?'<div class="examples">'+EX[S.heat].map(e=>'<figure>'+e[1]+'<figcaption>'+esc(e[0])+'</figcaption></figure>').join('')+'</div>':'');
- case 'ducts': return '<h2 id="qtitle">Does your home have ductwork?</h2><p class="hint">Does warm air blow out of vents in the floor, wall or ceiling?</p>'+tiles('ducts',['Yes','No','Not sure'])+'<div class="examples"><figure>'+EX.efurn[1][1]+'<figcaption>Vent that blows air = ducts</figcaption></figure><figure>'+EX.base[0][1]+'<figcaption>Baseboard heater = no ducts</figcaption></figure></div>';
+ case 'heat': return '<h2 id="qtitle">What heats your home now?</h2><p class="hint">Pick the main one.</p>'+tiles('heat',HEAT.map(h=>[h[0],h[1]]))+(S.heat==='other'?'<div class="field" style="margin-top:12px"><label for="heatOther">What do you heat with?</label><input id="heatOther" placeholder="e.g. wood stove" value="'+esc(S.heatOther)+'"></div>':'');
+ case 'ducts': return '<h2 id="qtitle">Does your home have ductwork?</h2><p class="hint">Does warm air blow out of vents in the floor, wall or ceiling?</p>'+tiles('ducts',['Yes','No','Not sure']);
  case 'eqage': return '<h2 id="qtitle">Current age of your heating equipment?</h2>'+tiles('eqage',['0–5 years','6–10 years','11–15 years','16–20 years','20+ years','Not sure']);
  case 'want': return '<h2 id="qtitle">What are you looking for?</h2>'+(S.ducts==='No'?'<p class="hint">Since your home has no ductwork, here are your two paths.</p>':'')+tiles('want',wantOpts());
- case 'rooms': return '<h2 id="qtitle">How many rooms or areas do you want to heat and cool?</h2><p class="hint">Each room gets its own indoor unit.</p>'+tiles('rooms',['1','2','3','4','5+']);
- case 'roomsz': return '<h2 id="qtitle">About how big is that room?</h2><p class="hint">Width × length. This sizes your indoor unit. For an open area, pick the whole space.</p><div class="field"><label for="roomsz">Room size</label><select id="roomsz"><option value="">Choose a size</option>'+ROOMS.map(r=>'<option'+(S.roomsz===r[0]?' selected':'')+'>'+esc(r[0])+'</option>').join('')+'</select></div>';
+ case 'areas': return '<h2 id="qtitle">Which areas do you want to heat and cool?</h2><p class="hint">Each area gets its own indoor unit. Use + to add more than one, like 2 bedrooms.</p><div class="areas">'+AREAS.map(([k,l,h])=>{const q=S.areas[k]||0;return '<div class="arow'+(q?' sel':'')+'"><div><b>'+esc(l)+'</b>'+(h?'<small>'+esc(h)+'</small>':'')+(k==='oth'&&q?'<input id="otherName" placeholder="Which room?" value="'+esc(S.otherName)+'" aria-label="Other room name">':'')+'</div><div class="qty"><button type="button" data-area="'+k+'" data-d="-1" aria-label="Fewer '+esc(l)+'"'+(q?'':' disabled')+'>−</button><span aria-live="polite">'+q+'</span><button type="button" data-area="'+k+'" data-d="1" aria-label="More '+esc(l)+'">+</button></div></div>'}).join('')+'</div><p class="hint" style="margin-top:10px">'+(nAreas()?nAreas()+' indoor unit'+(nAreas()>1?'s':''):'Add at least one area')+'</p>';
  case 'issues': return '<h2 id="qtitle">Anything you\'ve noticed with your current system?</h2><p class="hint">(Check all that apply)</p>'+tiles('issues',ISSUES.filter(x=>x!=='Noisy vents'||hasDucts()),'check')+(S.issues.includes('Other')?'<div class="field" style="margin-top:12px"><label for="issueOther">Tell us more</label><input id="issueOther" value="'+esc(S.issueOther)+'"></div>':'');
  case 'matters': return '<h2 id="qtitle">What\'s important to you in a new system?</h2><p class="hint">(Check all that apply)</p>'+tiles('matters',MATTERS,'check')+(S.matters.includes('Other')?'<div class="field" style="margin-top:12px"><label for="matterOther">Tell us more</label><input id="matterOther" value="'+esc(S.matterOther)+'"></div>':'');
  case 'style': if(!S.styleTouched) S.style=S.stay==='1–5 years'?'LU':S.stay==='6–10 years'?'BL':S.stay?'BT':'';
@@ -230,8 +206,8 @@ function view(id){
 function valid(id){
  switch(id){
  case 'addr': return S.addrOk; case 'own': return !!S.own; case 'review': return true; case 'htype': return !!S.htype; case 'age': return !!S.age; case 'storeys': return S.storeys&&S.bsmt;
- case 'sqft': return (+S.sqft>200)||!!S.sqband; case 'stay': return !!S.stay; case 'heat': return !!S.heat;
- case 'ducts': return !!S.ducts; case 'eqage': return !!S.eqage; case 'want': return !!S.want; case 'rooms': return !!S.rooms; case 'roomsz': return !!S.roomsz;
+ case 'sqft': return (+S.sqft>200)||!!S.sqband; case 'stay': return !!S.stay; case 'heat': return !!S.heat&&(S.heat!=='other'||S.heatOther.trim().length>1);
+ case 'ducts': return !!S.ducts; case 'eqage': return !!S.eqage; case 'want': return !!S.want; case 'areas': return nAreas()>0;
  case 'issues': return S.issues.length>0; case 'matters': return S.matters.length>0; case 'style': return !!S.style; case 'when': return !!S.when;
  case 'contact': return S.first.trim()&&S.last.trim()&&S.phone.replace(/\D/g,'').length>=10&&/\S+@\S+\.\S+/.test(S.email);
  }
@@ -240,7 +216,7 @@ function valid(id){
 /* ---- estimate engine ---- */
 function system(){
  const w=S.want;
- if(w==='dl') return (S.rooms==='1')?'sd':'md';
+ if(w==='dl') return nAreas()===1?'sd':'md';
  if(w==='dn') return 'dn';
  if(w==='ns') return 'dhp';
  if(w==='gf'||w==='df'||w==='ac'||w==='dhp') return w;
@@ -255,12 +231,25 @@ function span(st,sys){st=st||S;
 function idxFor(sys,sqft){const s=SIZES[sys],L=sqft*16;
  if(sys==='gf'){const i=s.findIndex(k=>k*1000*0.96>=L);return i<0?-1:i} /* furnace input x 96% output */
  const t=L/12000;return s.findIndex(k=>k>=t-0.001)}
-function heads(st,t){st=st||S;return Math.max(0,(st.rooms==='5+'?5:+st.rooms)-2)*HEAD[t]}
+function nAreas(st){st=st||S;return Object.values(st.areas||{}).reduce((a,b)=>a+(+b||0),0)}
+function headList(st){st=st||S;const L=[];for(const [k,,,b] of AREAS)for(let q=0;q<(+(st.areas||{})[k]||0);q++)L.push(b);return L}
+function heads(st,t){st=st||S;return Math.max(0,nAreas(st)-2)*HEAD[t]}
+/* ductless sizing per tier: single zone = the head size; multi-zone = smallest outdoor unit with enough zones AND capacity for the heads (connected up to 130%) */
+function dlIdx(sys,t,st){const L=headList(st),sum=L.reduce((a,b)=>a+b,0);
+ if(sys==='sd'){const i=SIZES.sd.findIndex(k=>k*12000>=sum);return i<0?{i:SIZES.sd.length-1,over:true}:{i,over:false}}
+ const i=MDCAP.findIndex((c,k)=>MDZ[t][k]>=L.length&&c*CONNECT>=sum);return i<0?{i:MDCAP.length-1,over:true}:{i,over:false}}
 function price(sys,t,i,st){const v=P[sys][t][i];return v==null?null:v+(sys==='md'?heads(st,t):0)}
 function sizeName(sys,i){const k=SIZES[sys][i];return sys==='gf'?k+'k BTU':(k===0.75?'3/4':k)+' ton'}
 const ISSUE_STEP=0.05,ISSUE_CAP=5;
 function estimate(sys,rec,st){
- st=st||S;const [a,b]=span(st,sys),last=SIZES[sys].length-1;
+ st=st||S;
+ if(sys==='sd'||sys==='md'){const per={};let over=false;for(const [t] of TIERS){const r=dlIdx(sys,t,st);over=over||r.over;per[t]={i:r.i,v:price(sys,t,r.i,st)}}
+  const vals=TIERS.map(([t])=>per[t].v).filter(v=>v!=null);let rt=rec,est=per[rec].v;const ORDER={BT:['BL','LU'],BL:['BT','LU'],LU:['BL','BT']};
+  if(est==null)for(const t of ORDER[rec]){if(per[t].v!=null){est=per[t].v;rt=t;break}}
+  const nIss=(st.issues||[]).filter(x=>x!=='None of these').length;if(est!=null)est=Math.round(est*(1+ISSUE_STEP*Math.min(nIss,ISSUE_CAP)));
+  const sum=headList(st).reduce((a,b)=>a+b,0);
+  return {lo:Math.min(...vals),hi:Math.max(Math.max(...vals),est||0),i:per[rt].i,j:per[rt].i,m:per[rt].i,est,rt,over,nIss,loadA:sum,loadB:sum,per,tiers:TIERS.map(([t,n])=>[t,n,per[t].v])}}
+ const [a,b]=span(st,sys),last=SIZES[sys].length-1;
  let i=idxFor(sys,a),j=idxFor(sys,b),over=false;
  if(j<0){j=last;over=true} if(i<0){i=last;over=true}
  const vals=[];for(let k=i;k<=j;k++)for(const [t] of TIERS){const v=price(sys,t,k,st);if(v!=null)vals.push(v)}
@@ -302,13 +291,13 @@ function suggestions(){
 function result(){
  const sys=system(),rec=S.stay==='1–5 years'?'LU':S.stay==='6–10 years'?'BL':'BT',I=x=>S.issues.includes(x),M=x=>S.matters.includes(x),E=estimate(sys,rec);
  const recName=TIERS.find(t=>t[0]===E.rt)[1],[a,b]=span(S,sys),n=x=>x.toLocaleString('en-CA');
- const sizeTxt=(sys==='sd'?'Room ':'')+(a===b?n(a)+' sq ft × 16 = '+n(E.loadA)+' BTU → '+sizeName(sys,E.i):n(a)+'–'+n(b)+' sq ft × 16 = '+n(E.loadA)+'–'+n(E.loadB)+' BTU → '+(E.i===E.j?sizeName(sys,E.i):sizeName(sys,E.i)+' to '+sizeName(sys,E.j)))+(sys==='md'?' · '+(S.rooms==='5+'?'5+':S.rooms)+' indoor units':'');
+ const sizeTxt=(sys==='sd'||sys==='md')?'':(sys==='sd'?'Room ':'')+(a===b?n(a)+' sq ft × 16 = '+n(E.loadA)+' BTU → '+sizeName(sys,E.i):n(a)+'–'+n(b)+' sq ft × 16 = '+n(E.loadA)+'–'+n(E.loadB)+' BTU → '+(E.i===E.j?sizeName(sys,E.i):sizeName(sys,E.i)+' to '+sizeName(sys,E.j)))+(sys==='md'?' · '+(S.rooms==='5+'?'5+':S.rooms)+' indoor units':'');
  let notes=[];
  if(S.want==='dn') notes.push('Includes your heat pump and a new duct system designed for your home.');
  if(S.want==='ns') notes.push('You weren\'t sure, so we priced the most common fit for homes with ducts: a ducted heat pump.');
  if(S.want==='gf'&&M('Summer cooling')) notes.push('You want summer cooling: ask us about an air conditioner add-on or a dual fuel system instead of a furnace alone.');
  if((sys==='sd'||sys==='md')&&(I('Hot + cold spots')||M('Even temperatures'))) notes.push('Got a cold room? Adding an indoor unit there is the surest fix.');
- if(I('Loud outdoor or indoor unit')||M('Quieter equipment')) notes.push('Quiet matters to you: our Best Long-Term Value option has the quietest outdoor unit.');
+ if(I('Noisy equipment')||M('Quieter equipment')) notes.push('Quiet matters to you: our Best Long-Term Value option has the quietest outdoor unit.');
  if((I('High energy bills')||M('Lower energy bills'))&&(sys==='sd'||sys==='md')) notes.push('Lower bills matter to you: the higher-efficiency options save the most each year.');
  if(E.rt!==rec) notes.push('Our '+TIERS.find(t=>t[0]===rec)[1]+' line doesn\'t come in the size your home needs, so this estimate uses '+TIERS.find(t=>t[0]===E.rt)[1]+'. We can quote a custom option at your home consultation.');
  if(S.htype==='Condo or apartment') notes.push('In a condo or apartment, your strata may need to approve the outdoor unit location. We can help with that.');
@@ -374,9 +363,8 @@ function lookup(q){
 }
 function summary(){
  const hl=HEAT.find(x=>x[0]===S.heat),wl=wantOpts().find(x=>x[0]===S.want),idx=id=>live().findIndex(s=>s.id===id);
- const rows=[['Address',S.addr,idx('addr')],['Home type',S.htype,idx('htype')],['Own or rent',S.own,idx('own')],['Home age',S.age,idx('age')],['Levels',S.storeys+(S.bsmt&&S.bsmt!=='No basement'?', basement':''),idx('storeys')],['Size',+S.sqft>200?Number(S.sqft).toLocaleString('en-CA')+' sq ft':S.sqband+' sq ft',idx('sqft')],['Staying',S.stay,idx('stay')],['Heats with',hl?hl[1]:'',idx('heat')],['Ductwork',S.ducts,idx('ducts')],['Equipment age',S.eqage,idx('eqage')],['Looking for',wl?wl[1]:'',idx('want')]];
- if(S.want==='dl') rows.push(['Rooms',S.rooms,idx('rooms')]);
- if(S.want==='dl'&&S.rooms==='1') rows.push(['Room size',S.roomsz,idx('roomsz')]);
+ const rows=[['Address',S.addr,idx('addr')],['Home type',S.htype,idx('htype')],['Own or rent',S.own,idx('own')],['Home age',S.age,idx('age')],['Levels',S.storeys+(S.bsmt&&S.bsmt!=='No basement'?', basement':''),idx('storeys')],['Size',+S.sqft>200?Number(S.sqft).toLocaleString('en-CA')+' sq ft':S.sqband+' sq ft',idx('sqft')],['Staying',S.stay,idx('stay')],['Heats with',S.heat==='other'&&S.heatOther.trim()?S.heatOther.trim():(hl?hl[1]:''),idx('heat')],['Ductwork',S.ducts,idx('ducts')],['Equipment age',S.eqage,idx('eqage')],['Looking for',wl?wl[1]:'',idx('want')]];
+ if(S.want==='dl') rows.push(['Areas',AREAS.filter(([k])=>S.areas[k]).map(([k,l])=>S.areas[k]+' × '+(k==='oth'&&S.otherName.trim()?S.otherName.trim():l)).join(', '),idx('areas')]);
  rows.push(['Noticed',S.issues.join(', '),idx('issues')],['Important',S.matters.join(', '),idx('matters')],['Timing',S.when,idx('when')]);
  return rows;
 }
@@ -386,9 +374,11 @@ document.addEventListener('click',e=>{
  const o=e.target.closest('.opt');
  if(o){const k=o.dataset.k,v=o.dataset.v;
   if(Array.isArray(S[k])){const none=k==='issues'&&v==='None of these';let a=S[k];if(a.includes(v))a=a.filter(x=>x!==v);else{a=none?[v]:a.filter(x=>x!=='None of these').concat(v)}S[k]=a}
-  else{S[k]=v;if(k==='sqband')S.sqft='';if(k==='style')S.styleTouched=true;if(k==='rooms'&&v!=='1')S.roomsz='';if(k==='ducts'||k==='heat'){if(!wantOpts().some(w=>w[0]===S.want))S.want='';if(!hasDucts())S.issues=S.issues.filter(x=>x!=='Noisy vents')}}
+  else{S[k]=v;if(k==='sqband')S.sqft='';if(k==='style')S.styleTouched=true;if(k==='ducts'||k==='heat'){if(!wantOpts().some(w=>w[0]===S.want))S.want='';if(!hasDucts())S.issues=S.issues.filter(x=>x!=='Noisy vents')}}
   render();save();
   return}
+ const ar=e.target.closest('[data-area]');
+ if(ar){const k=ar.dataset.area,q=Math.max(0,Math.min(8,(S.areas[k]||0)+(+ar.dataset.d)));S.areas=Object.assign({},S.areas,{[k]:q});if(!S.areas[k])delete S.areas[k];render();save();return}
  const pk=e.target.closest('[data-pick]');
  if(pk){noMatch=false;const f=sugg[+pk.dataset.pick];S.addr=f.fullAddress;S.addrOk=true;S.addrManual=false;S.lat=f.lat;S.lon=f.lon;S.siteID=f.siteID;S.town=inArea(f.lon,f.lat)?f.town:'';sugg=[];render();save();return}
  const ed=e.target.closest('[data-edit]');
@@ -461,6 +451,7 @@ h1,h2,h3,.body h2,.brandrow .iq,.big .rng,.big .est{font-family:"Bai Jamjuree",I
 /* embed mode: page shown inside the website's pop-up frame */
 html.embed body{background:transparent}html.embed .site{display:none}
 html.embed .overlay{display:flex;padding:0;background:transparent}html.embed .modal{width:100%;height:100vh;border-radius:0;border:0;box-shadow:none}
+.areas{display:grid;gap:8px}.arow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--field)}.arow.sel{border-color:var(--blue2);background:#13203f}.arow small{display:block;color:var(--soft);font-size:13px}.arow input{margin-top:6px;width:100%;background:#111;border:1px solid var(--line);border-radius:8px;color:#fff;padding:8px 10px;font-size:16px}.qty{display:flex;align-items:center;gap:10px;flex:none}.qty button{width:44px;height:44px;border-radius:10px;border:2px solid #3a3a3a;background:#111;color:#fff;font-size:22px;line-height:1;cursor:pointer}.qty button:disabled{opacity:.35;cursor:default}.qty span{min-width:22px;text-align:center;font-weight:700;font-size:18px}
 </style>
 </body>
 </html>
