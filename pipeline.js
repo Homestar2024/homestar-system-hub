@@ -1,3 +1,4 @@
+// v16 2026-12-20 (Calvin): Online estimator leads (crm_leads source online-estimator, status new/test/contacted) show in Leads > first stage, live from HQ's database (refresh 60 s). Card opens to the estimate, every question and answer, contact, tags and a Housecall Pro profile button once the hourly check has made the customer. Lead status buttons: Contacted / Lost (no Go High Level actions on these cards).
 // v15 2026-12-15 (Calvin): Lost and Spam leads (and Rejected estimates) no longer count as open - left out of the pipeline tile totals, the nudge lane and the Stale count; their columns say 'closed - not counted'.
 // v14 2026-12-13 (Calvin): drag a card onto another stage to move it (desktop mouse; Approved/Rejected open the Won/Lost confirm); Mark won on an estimate also puts the card in Jobs > Won - Not Booked and takes it off the Estimates board.
 // v13 2026-12-08 (Calvin): Pipeline shared with Jacob (people.sees_pipeline, db/038) - same data as Calvin's page; actions say who made them; Jacob's note reminders go to Jacob's board.
@@ -124,7 +125,7 @@ export function mountPipeline(host, db, extra) {
   const BY = (extra && extra.by) || 'Calvin', CD = (extra && extra.mine) || db;   // v13: Jacob sees Calvin's pipeline; his actions are signed with his name and his reminder cards land on his own board
   if (SB) SB.functions.invoke('ghl-action', { body: { ping: true } }).then(({ data }) => { INSTANT = !!(data && data.configured); if (openId && !ask) side(); }).catch(() => {});
   const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
-  let ROOMS = null, HCPM = null, ACTS = [], ask = null, staleOnly = false, draftNote = { text: '', remind: '' };
+  let ROOMS = null, HCPM = null, ACTS = [], EST = [], ask = null, staleOnly = false, draftNote = { text: '', remind: '' };
   const roomUrl = (it) => { const u = ROOMS && ROOMS.rooms && it.hcpCus && ROOMS.rooms[it.hcpCus]; return u ? `${HCPINBOX}/groups/customers/chat_rooms/customers_channel_${u}_${ROOMS.org}` : ''; };
   const unN = (it) => ACTS.some(a => a.opp === it.id && a.action === 'unnudge' && a.status !== 'cancelled' && a.was === it.nudge);   // v11 (Calvin 2026-12-07): Remove nudge - hidden until the nudge reason changes
   const actOf = (id) => ACTS.filter(a => a.opp === id && a.status !== 'cancelled' && a.action !== 'note' && a.action !== 'unnudge').sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
@@ -147,9 +148,21 @@ export function mountPipeline(host, db, extra) {
     ACTS.filter(a => (a.action === 'won' || a.action === 'lost') && (a.status === 'pending' || a.status === 'done') && Date.parse(a.at || 0) > snapAt).forEach(a => {
       if (!est) return; est.stages.forEach(s => { const it = s.items.find(y => y.id === a.opp); if (!it) return; s.items = s.items.filter(y => y !== it); s.n = s.items.length; s.value = s.items.reduce((v, y) => v + (y.value || 0), 0);
         if (a.action === 'won' && wnb && !wnb.items.some(y => y.id === 'won-' + a.opp || y.name === it.name)) { wnb.items.unshift({ ...it, id: 'won-' + a.opp, stage: WNB, since: a.at, auto: [], nudge: '', stale: null }); wnb.n = wnb.items.length; wnb.value = wnb.items.reduce((v, y) => v + (y.value || 0), 0); } }); }); }
+  // v16: online estimator leads -> Leads pipeline, first stage
+  const HCPCUS = 'https://pro.housecallpro.com/app/customers/';
+  function injectEst() { if (!D || !D.pipelines) return; const lp = D.pipelines.find(p => key(p) === 'leads'); if (!lp || !lp.stages.length) return;
+    lp.stages.forEach(s => { const k = s.items.length; s.items = s.items.filter(x => !x.est); if (s.items.length !== k) { s.n = s.items.length; s.value = s.items.reduce((v, y) => v + (y.value || 0), 0); } });
+    const s0 = lp.stages[0];
+    EST.forEach(l => { const m = l.meta || {}, c = l.contact || {}, e = m.estimate || {}, nm = [c.first_name, c.last_name].filter(Boolean).join(' ') || 'Website visitor';
+      const hc = c.hcp_customer_id || (m.hcp && m.hcp.id) || '';
+      s0.items.unshift({ id: 'est-' + l.id, leadId: l.id, est: m, name: (l.status === 'test' ? '[TEST] ' : '') + nm, contact: nm, phone: c.phone || '', email: c.email || '', address: (m.address && m.address.full) || c.address || '', value: Number(e.around) || 0,
+        since: l.created_at, stage: s0.name, tags: m.tags || [], source: 'Online estimator ' + (m.quote || ''), hcp: hc ? HCPCUS + hc : '', hcpCus: hc, number: m.quote || '', status: l.status, auto: [], msgs: [] }); });
+    s0.n = s0.items.length; s0.value = s0.items.reduce((v, y) => v + (y.value || 0), 0); }
+  function loadEst() { if (!SB) return; SB.from('crm_leads').select('id,status,created_at,meta,contact:crm_contacts(first_name,last_name,phone,email,address,hcp_customer_id)').eq('source', 'online-estimator').in('status', ['new', 'test', 'contacted']).order('created_at', { ascending: false }).limit(100)
+    .then(({ data, error }) => { if (error || !Array.isArray(data)) return; const sig = JSON.stringify(data); if (sig === loadEst.sig) return; loadEst.sig = sig; EST = data; draw(); if (openId && !ask) side(); }).catch(() => {}); }
   function draw() {
     if (!D || !D.pipelines || !D.pipelines.length) { app.innerHTML = `<div class="empty">${loaded ? 'No pipeline data yet - it fills in on the next hourly Go High Level sync.' : 'Loading pipelines…'}</div>`; return; }
-    applyMoves();
+    applyMoves(); injectEst();
     const P = D.pipelines; if (!P.some(p => key(p) === sel)) sel = key(P[0]);
     const p = P.find(x => key(x) === sel), pc = COL[sel] || 'var(--accent)';
     const at = D.at ? new Date(D.at).toLocaleString('en-CA', { timeZone: 'America/Vancouver', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
@@ -170,6 +183,12 @@ export function mountPipeline(host, db, extra) {
   // same pipeline, runs in GHL via ghl-action), customer card, then collapsible sections (Messages closed by default) so it's never a wall of text.
   let openSec = new Set(['notes']);
   const STAGE_WARN = (kind, st) => kind === 'leads' && st === 'New Customer' ? 'This stage also creates the customer in Housecall Pro (Zapier).' : kind === 'estimates' && (st === 'Approved' || st === 'Rejected') ? 'Tip: Mark won / Mark lost also sets the status and stops the follow-ups - moving only changes the stage.' : kind === 'jobs' ? 'Job stages follow Housecall Pro - the next HCP change moves it again.' : kind === 'estimates' && /^(Sent|Follow-up)/.test(st) ? 'Follow-up stages also move forward on their own as the texts go out.' : '';
+  // v16: the online estimator part of a lead's panel - estimate, lead status buttons, every question and answer
+  function estPanel(it) { const m = it.est || {}, e = m.estimate || {}, A = m.answers || [], R = m.rebates || [];
+    const qa = (x) => /\?$/.test(x.q) ? x.q + ' ' + x.a : x.q + ': ' + x.a;
+    const est = `<div class="card"><div class="ct">Online estimate ${esc(m.quote || '')}</div><ul class="sum"><li>${esc(e.system || '')}</li><li>Range ${money(e.lo)}${e.hi > e.lo ? ' – ' + money(e.hi) : ''} · around ${money(e.around)}</li><li>Finance from ${money(e.monthly)}/month</li>${R.map(x => `<li>Rebate: ${esc(x.name)} ${esc(x.amt)}</li>`).join('')}${m.consult ? '<li><b>Pressed Book your home consultation</b></li>' : ''}<li>Email: ${esc((m.email && m.email.status) || 'pending')}${m.email && m.email.bad ? ' - BAD EMAIL, call instead' : ''}</li><li>Housecall Pro: ${it.hcp ? 'customer made' : esc((m.hcp && m.hcp.status) || 'to create') + ' (hourly check)'}</li></ul>
+      <div class="acts"><button data-estst="contacted" ${it.status === 'contacted' ? 'disabled' : ''}>☎ Contacted</button><button class="lost" data-estst="lost">✕ Lost</button></div><div class="sub" id="estmsg"></div></div>`;
+    return est + `<details class="sx" data-sec="estqa" open><summary><i>🧾</i><span class="tt">Their answers</span><span class="sb2">${A.length} questions</span><span class="cv">›</span></summary><div class="sxb"><ul class="sum">${A.map(x => `<li>${esc(qa(x))}</li>`).join('')}</ul></div></details>`; }
   function side() {
     root.querySelectorAll('.scrim,.side').forEach(x => x.remove()); if (!openId || !D) return;
     let it = null, kind = '', pipe = null; D.pipelines.forEach(p => p.stages.forEach(s => s.items.forEach(x => { if (x.id === openId) { it = x; kind = key(p); pipe = p; } })));
@@ -190,7 +209,7 @@ export function mountPipeline(host, db, extra) {
     const upNext = nx ? `<div class="up ${nx.n.state === 'due' ? 'due' : ''}"><span>${nx.n.state === 'due' ? 'Overdue' : 'Up next'}</span><b>${esc(nx.n.label)}</b><em>${esc(fmt(nx.n.when))}</em></div>` : stp ? `<div class="up stop"><span>Follow-up stopped</span><b>${esc(String(stp.why || '').replace(/\s\d{4}-.*$/, '') || 'stopped')}</b></div>` : '';
     const sec = (id, ic, title, sub, body) => `<details class="sx" data-sec="${id}"${openSec.has(id) ? ' open' : ''}><summary><i>${ic}</i><span class="tt">${title}</span><span class="sb2">${sub}</span><span class="cv">›</span></summary><div class="sxb">${body}</div></details>`;
     const stagesHere = (pipe ? pipe.stages : []).map(s => s.name);
-    const actRow = !busy && !okBox ? sec('acts', '⚡', 'Actions', (canAct ? 'Won · Lost · ' : '') + 'Move to', `${canAct ? `<div class="acts"><button class="won" data-act="won">✓ Won</button><button class="lost" data-act="lost">✕ Lost</button>${autos.some(a => a.status === 'active' && /^estimates/i.test(a.name)) ? '<button data-act="pause">⏸ Pause</button>' : ''}${it.nudge && !unN(it) ? '<button data-unnudge>✕ Remove nudge</button>' : ''}</div>` : ''}<div class="mv"><span>Move to</span><div class="mvs">${stagesHere.map(s => `<button class="${s === it.stage ? 'here' : ''}" ${s === it.stage ? 'disabled' : `data-move="${esc(s)}"`}>${esc(s)}</button>`).join('')}</div></div>`) : '';
+    const actRow = !it.est && !busy && !okBox ? sec('acts', '⚡', 'Actions', (canAct ? 'Won · Lost · ' : '') + 'Move to', `${canAct ? `<div class="acts"><button class="won" data-act="won">✓ Won</button><button class="lost" data-act="lost">✕ Lost</button>${autos.some(a => a.status === 'active' && /^estimates/i.test(a.name)) ? '<button data-act="pause">⏸ Pause</button>' : ''}${it.nudge && !unN(it) ? '<button data-unnudge>✕ Remove nudge</button>' : ''}</div>` : ''}<div class="mv"><span>Move to</span><div class="mvs">${stagesHere.map(s => `<button class="${s === it.stage ? 'here' : ''}" ${s === it.stage ? 'disabled' : `data-move="${esc(s)}"`}>${esc(s)}</button>`).join('')}</div></div>`) : '';
     const cust = [it.phone ? `<div class="kr"><i>📞</i><a href="tel:${esc(it.phone)}">${esc(it.phone)}</a></div>` : '', it.email ? `<div class="kr"><i>✉️</i><a href="mailto:${esc(it.email)}">${esc(it.email)}</a></div>` : '', it.address ? `<div class="kr"><i>📍</i><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(it.address)}" target="_blank" rel="noopener">${esc(it.address)}</a></div>` : '', it.scheduled ? `<div class="kr"><i>📅</i><b>${esc(it.scheduled)}</b></div>` : '', it.source ? `<div class="kr"><i>🔎</i><span>Source: ${esc(it.source)}</span></div>` : ''].join('');
     const myNotes = ACTS.filter(a => a.opp === it.id && a.action === 'note').sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const last = allMsgs[0];
@@ -204,11 +223,12 @@ export function mountPipeline(host, db, extra) {
       ${upNext}
       ${actRow}
       ${cust || sum.length ? `<div class="card"><div class="ct">Customer</div>${cust}${sum.length ? `<ul class="sum">${sum.map(z => `<li>${esc(z)}</li>`).join('')}</ul>` : ''}</div>` : ''}
-      ${sec('msgs', '💬', 'Messages', allMsgs.length ? `${allMsgs.length} · last ${esc(fmt(last.at, { weekday: undefined }))} ${last.dir === 'inbound' ? 'from them' : 'sent'}` : 'none', msgBody)}
-      ${sec('notes', '📝', 'My notes', myNotes.length ? myNotes.length + ' · add a note or reminder' : 'add a note or reminder', noteBody)}
-      ${sec('auto', '⚙️', 'Automations', autos.length ? (nActive ? nActive + ' active' : stp ? 'stopped' : 'done') + (nx ? ' · next ' + esc(fmt(nx.n.when, { weekday: undefined, hour: undefined, minute: undefined })) : '') : 'none', wf || '<div class="none">Not in any follow-up automation right now.</div>')}
+      ${it.est ? estPanel(it) : ''}
+      ${it.est ? '' : sec('msgs', '💬', 'Messages', allMsgs.length ? `${allMsgs.length} · last ${esc(fmt(last.at, { weekday: undefined }))} ${last.dir === 'inbound' ? 'from them' : 'sent'}` : 'none', msgBody)}
+      ${it.est ? '' : sec('notes', '📝', 'My notes', myNotes.length ? myNotes.length + ' · add a note or reminder' : 'add a note or reminder', noteBody)}
+      ${it.est ? '' : sec('auto', '⚙️', 'Automations', autos.length ? (nActive ? nActive + ' active' : stp ? 'stopped' : 'done') + (nx ? ' · next ' + esc(fmt(nx.n.when, { weekday: undefined, hour: undefined, minute: undefined })) : '') : 'none', wf || '<div class="none">Not in any follow-up automation right now.</div>')}
       ${(it.forms || []).length ? sec('form', '🌐', 'Website form', it.forms.length + '', it.forms.map(f => `<div class="note">${esc(fmt(f.at))}\n${esc(f.answers.join('\n'))}</div>`).join('')) : ''}
-      ${sec('ghln', '🗒️', 'Go High Level notes', (it.notes || []).length + '', (it.notes || []).length ? it.notes.map(n => `<div class="note">${esc(fmt(n.at))}\n${esc(n.body)}</div>`).join('') : '<div class="none">No notes.</div>')}
+      ${it.est ? '' : sec('ghln', '🗒️', 'Go High Level notes', (it.notes || []).length + '', (it.notes || []).length ? it.notes.map(n => `<div class="note">${esc(fmt(n.at))}\n${esc(n.body)}</div>`).join('') : '<div class="none">No notes.</div>')}
       ${sec('tags', '🏷️', 'Tags', (it.tags || []).length + '', `<div class="tgs">${(it.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('') || '<span class="none">none</span>'}</div>`)}
       </aside>`;
     const sc = root.querySelector('.side'); const top = sc ? sc.scrollTop : 0;
@@ -224,7 +244,7 @@ export function mountPipeline(host, db, extra) {
   let cDrag = null;
   const dropCol = (x, y) => { const el = root.elementFromPoint ? root.elementFromPoint(x, y) : null; return el ? el.closest('.col[data-stage]') : null; };
   root.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button !== 0) return; const op = e.target.closest('.op'); if (!op || e.target.closest('button,a,input,select,textarea,summary,label') || op.closest('.col.nudge')) return;
-    const it = findIt(op.dataset.op); if (!it || String(it.id).startsWith('won-')) return; cDrag = { op, it, x: e.clientX, y: e.clientY, id: e.pointerId, on: false, ghost: null, over: null, cols: op.closest('.cols') }; e.stopImmediatePropagation(); }, true);
+    const it = findIt(op.dataset.op); if (!it || String(it.id).startsWith('won-') || it.est) return; cDrag = { op, it, x: e.clientX, y: e.clientY, id: e.pointerId, on: false, ghost: null, over: null, cols: op.closest('.cols') }; e.stopImmediatePropagation(); }, true);
   root.addEventListener('pointermove', (e) => { if (!cDrag) return; const dx = e.clientX - cDrag.x, dy = e.clientY - cDrag.y;
     if (!cDrag.on) { if (Math.hypot(dx, dy) < 6) return; cDrag.on = true; pDragMoved = true; const g = cDrag.op.cloneNode(true); g.classList.add('ghost'); root.appendChild(g); cDrag.ghost = g; cDrag.op.classList.add('dragging'); cDrag.cols.style.scrollSnapType = 'none'; cDrag.cols.style.userSelect = 'none'; try { root.host.setPointerCapture && cDrag.op.setPointerCapture(cDrag.id); } catch (_) {} }
     cDrag.ghost.style.left = (e.clientX - 40) + 'px'; cDrag.ghost.style.top = (e.clientY - 20) + 'px';
@@ -260,6 +280,9 @@ export function mountPipeline(host, db, extra) {
       } catch (err) { sn.disabled = false; if (msg) msg.textContent = "Couldn't save: " + err.message; } })(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { ask = { id: openId, action: 'move', stage: mv.dataset.move }; side(); const s2 = root.querySelector('.side'); if (s2) s2.scrollTop = 0; return; }
     const un = e.target.closest('[data-unnudge]'); if (un) { const it = findIt(openId); if (it) { un.disabled = true; db.collection('pipeactions').add({ opp: it.id, contact: it.contactId || '', name: it.name, action: 'unnudge', was: it.nudge, at: new Date().toISOString(), by: BY, status: 'done' }).catch(() => { un.disabled = false; }); } return; }
+    const es = e.target.closest('[data-estst]'); if (es) { const it = findIt(openId); if (!it || !it.leadId || !SB) return; es.disabled = true; const st = es.dataset.estst, msg = root.getElementById('estmsg');
+      SB.from('crm_leads').update({ status: st }).eq('id', it.leadId).then(({ error }) => { if (error) { es.disabled = false; if (msg) msg.textContent = "Couldn't save: " + error.message; return; }
+        if (st === 'lost') { openId = null; toast('Marked lost: ' + it.contact); } loadEst.sig = ''; loadEst(); }); return; }
     const ac = e.target.closest('[data-act]'); if (ac) { ask = { id: openId, action: ac.dataset.act, reason: REASONS[0] }; side(); return; }
     if (e.target.closest('[data-no]')) { ask = null; side(); return; }
     if (e.target.closest('[data-go]') && ask) { const it = findIt(ask.id); const rs = root.getElementById('rs'), nt = root.getElementById('nt');
@@ -275,6 +298,7 @@ export function mountPipeline(host, db, extra) {
   app.addEventListener('click', (e) => { if (e.target.id === 'so') { staleOnly = !staleOnly; draw(); } });
   app.addEventListener('change', (e) => { if (e.target.id === 'he') { hideEmpty = e.target.checked; try { localStorage.setItem('hb-pipe-hide', hideEmpty ? '1' : '0'); } catch (x) {} draw(); } });
   const off = db.doc('board/pipelines').onSnapshot((s) => { loaded = true; D = s.exists ? s.data() : null; draw(); if (openId) side(); }, () => { loaded = true; draw(); });
+  loadEst(); const estT = setInterval(loadEst, 60000);
   const off4 = db.doc('board/hcp_msgs').onSnapshot((s) => { HCPM = s.exists ? s.data() : null; if (openId && !ask) side(); }, () => {});
   window.hqHcpPlan = () => { const ids = new Set(); (D ? D.pipelines : []).forEach(p => p.stages.forEach(s => s.items.forEach(x => { if (x.hcpCus) ids.add(x.hcpCus); })));
     const need = {}; ids.forEach(c => { const m = HCPM && HCPM.msgs && HCPM.msgs[c]; need[c.replace('cus_', '')] = Array.isArray(m) ? (m.length ? m.map(x => x.at).sort().pop() : (HCPM.at || '')) : ''; });
@@ -294,5 +318,5 @@ export function mountPipeline(host, db, extra) {
     return `ingested texts for ${n} customers, ${r} new room links, schedule ${sc} items, ${vs} customer visit times updated`; };
   const off2 = db.doc('board/hcp_rooms').onSnapshot((s) => { ROOMS = s.exists ? s.data() : null; if (openId) side(); }, () => {});
   const off3 = db.collection('pipeactions').onSnapshot((snap) => { ACTS = snap.docs.map(d => ({ ...d.data(), _id: d.id })); draw(); if (openId && !ask) side(); }, () => {});
-  return () => { [off, off2, off3, off4].forEach(f => { try { f && f(); } catch (e) {} }); delete window.hqHcpPlan; delete window.hqHcpIngest; root.innerHTML = ''; };
+  return () => { clearInterval(estT); [off, off2, off3, off4].forEach(f => { try { f && f(); } catch (e) {} }); delete window.hqHcpPlan; delete window.hqHcpIngest; root.innerHTML = ''; };
 }
