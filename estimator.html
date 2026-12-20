@@ -165,8 +165,8 @@ const gasLike=()=>S.heat==='gas'||S.heat==='propane';
 function wantOpts(){
   if(S.ducts==='No') return [['dl','Ductless heat pump','Wall, ceiling or floor units, no ducts needed'],['dn','Ducted heat pump with new ductwork','Since your home has no ductwork, we design and install it']];
   const o=[['dhp','Ducted heat pump','Heating and cooling through your existing ducts']];
-  if(gasLike()) o.push(['df','Dual fuel system','Heat pump plus a gas furnace for the coldest days'],['gf','New furnace','Replace the furnace only']);
-  o.push(['ac','Add air conditioning','Cooling added to your existing system'],['ns','Not sure yet','We will recommend the best fit']);
+  /* Calvin 2026-12-20: every ducted home sees all five, in this order */
+  o.push(['ac','Add air conditioning','Cooling added to your existing system'],['gf','Gas furnace','A new gas furnace'],['df','Dual fuel','Heat pump plus a gas furnace for the coldest days'],['ns','Not sure yet','We will recommend the best fit']);
   return o;
 }
 const STEPS=[
@@ -200,7 +200,7 @@ function view(id){
  case 'style': if(!S.styleTouched) S.style=S.stay==='1–5 years'?'LU':S.stay==='6–10 years'?'BL':S.stay?'BT':'';
    return '<h2 id="qtitle">How do you like to decide?</h2><p class="hint">We picked one based on how long you plan to stay. Change it if you like.</p>'+tiles('style',[['LU','Lowest upfront cost','Best when you may move in a few years'],['BL','Balanced','Good efficiency at a fair price'],['BT','Best long-term value','Most savings and comfort over the years']]);
  case 'when': return '<h2 id="qtitle">When are you looking to get this work done?</h2>'+tiles('when',['Within 1 month','1–3 months','3–6 months','6–12 months']);
- case 'contact': return '<h2 id="qtitle">Where should we send your estimate?</h2><p class="hint">Your price shows on the next screen.</p>'+[['first','First name','given-name'],['last','Last name','family-name'],['phone','Phone','tel'],['email','Email','email']].map(f=>'<div class="field"><label for="'+f[0]+'">'+f[1]+'</label><input id="'+f[0]+'" autocomplete="'+f[2]+'" value="'+esc(S[f[0]])+'"'+(f[0]==='phone'?' inputmode="tel"':f[0]==='email'?' inputmode="email"':'')+'></div>').join('');
+ case 'contact': return '<h2 id="qtitle">Where should we send your estimate?</h2><p class="hint">Your price shows on the next screen.</p>'+[['first','First name','given-name'],['last','Last name','family-name'],['phone','Phone','tel'],['email','Email','email']].map(f=>'<div class="field"><label for="'+f[0]+'">'+f[1]+'</label><input id="'+f[0]+'" autocomplete="'+f[2]+'" value="'+esc(S[f[0]])+'"'+(f[0]==='phone'?' inputmode="tel"':f[0]==='email'?' inputmode="email"':'')+'>'+(f[0]==='email'?'<p id="emailErr" class="ferr" role="alert">'+(mxBad()?MX_MSG:'')+'</p>':'')+'</div>').join('');
  }
 }
 function valid(id){
@@ -209,7 +209,7 @@ function valid(id){
  case 'sqft': return (+S.sqft>200)||!!S.sqband; case 'stay': return !!S.stay; case 'heat': return !!S.heat&&(S.heat!=='other'||S.heatOther.trim().length>1);
  case 'ducts': return !!S.ducts; case 'eqage': return !!S.eqage; case 'want': return !!S.want; case 'areas': return nAreas()>0;
  case 'issues': return S.issues.length>0; case 'matters': return S.matters.length>0; case 'style': return !!S.style; case 'when': return !!S.when;
- case 'contact': return S.first.trim()&&S.last.trim()&&S.phone.replace(/\D/g,'').length>=10&&/\S+@\S+\.\S+/.test(S.email);
+ case 'contact': return S.first.trim()&&S.last.trim()&&S.phone.replace(/\D/g,'').length>=10&&/\S+@\S+\.\S+/.test(S.email)&&!mxBad();
  }
 }
 
@@ -333,6 +333,15 @@ const ZONES=[
  [[-123.30,49.32],[-123.42,49.31],[-123.445,49.36],[-123.41,49.385],[-123.38,49.43],[-123.30,49.43]]];
 const inZone=(P,x,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;};
 const inArea=(x,y)=>ZONES.some(P=>inZone(P,x,y));
+/* Email check (Calvin 2026-12-20, option 2): the email's domain must be able to receive mail (DNS lookup via Google public DNS). Blocks only a domain that does not exist or has no mail server; if the lookup can't run, the email is allowed. */
+const MX_MSG='We can\'t find that email address. Check the spelling after the @.';
+let MX={dom:'',ok:null},mxT=null;
+const mxDom=()=>((S.email.split('@')[1]||'').trim().toLowerCase());
+function mxBad(){return MX.dom===mxDom()&&MX.ok===false}
+async function dnsQ(d,t){const r=await fetch('https://dns.google/resolve?name='+encodeURIComponent(d)+'&type='+t);const j=await r.json();return j}
+async function domainOk(d){try{const m=await dnsQ(d,'MX');if(typeof m.Status!=='number')return null;if(m.Status===3)return false;if(m.Status!==0)return null;const mx=(m.Answer||[]).filter(a=>a.type===15);if(mx.length)return !mx.every(a=>/^0 \.?$/.test(String(a.data).trim()));const a=await dnsQ(d,'A');if(typeof a.Status!=='number'||a.Status!==0&&a.Status!==3)return null;return a.Status===0&&(a.Answer||[]).some(x=>x.type===1)}catch(e){return null}}
+function mxShow(){const el=$('emailErr');if(el)el.textContent=mxBad()?MX_MSG:'';const L=live(),cur=L[S.step];if(cur&&cur.id==='contact')$('next').disabled=!valid('contact')}
+function mxCheck(){const d=mxDom();clearTimeout(mxT);if(!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)){MX={dom:d,ok:null};mxShow();return}if(MX.dom===d&&MX.ok!==null){mxShow();return}MX={dom:d,ok:null};mxShow();mxT=setTimeout(async()=>{const ok=await domainOk(d);if(MX.dom===d){MX.ok=ok;mxShow()}},450)}
 let sugg=[],sTimer=null,sSeq=0,lookupDown=false,noMatch=false;
 function addrMsg(){
  if(S.addrOk&&!S.addrManual) return S.town?'<div class="ok svc"><span class="gchk" aria-hidden="true">✓</span>Great, we service '+esc(S.town)+'.</div>':'<div class="warn">That address is outside our service area (Vancouver Island, the Gulf Islands, Powell River and Bowen Island). You can still continue and we\'ll be in touch.</div>';
@@ -390,6 +399,7 @@ document.addEventListener('input',e=>{
  const id=e.target.id;if(!(id in S))return;
  S[id]=e.target.value;
  if(id==='addr'){S.addrOk=false;S.addrManual=false;S.town='';S.lat=S.lon=null;S.siteID='';lookup(S.addr);const m=$('addrmsg');if(m)m.innerHTML=addrMsg()}
+ if(id==='email')mxCheck();
  if(id==='sqft'&&+S.sqft>200)S.sqband='';
  const L=live(),cur=L[S.step];if(cur)$('next').disabled=!valid(cur.id);
  if(id==='sqft'){document.querySelectorAll('[data-k=sqband]').forEach(b=>{b.classList.remove('sel');b.setAttribute('aria-pressed','false')})}
@@ -453,6 +463,7 @@ html.embed body{background:transparent}html.embed .site{display:none}
 html.embed .overlay{display:flex;padding:0;background:transparent}html.embed .modal{width:100%;height:100vh;border-radius:0;border:0;box-shadow:none}
 .areas{display:grid;gap:8px}.arow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--field)}.arow.sel{border-color:var(--blue2);background:#13203f}.arow small{display:block;color:var(--soft);font-size:13px}.arow input{margin-top:6px;width:100%;background:#111;border:1px solid var(--line);border-radius:8px;color:#fff;padding:8px 10px;font-size:16px}.qty{display:flex;align-items:center;gap:10px;flex:none}.qty button{width:44px;height:44px;border-radius:10px;border:2px solid #3a3a3a;background:#111;color:#fff;font-size:22px;line-height:1;cursor:pointer}.qty button:disabled{opacity:.35;cursor:default}.qty span{min-width:22px;text-align:center;font-weight:700;font-size:18px}
 .ok.svc{display:flex;align-items:center;gap:10px}.gchk{flex:none;width:24px;height:24px;border-radius:50%;background:#1f9d55;color:#fff;font-weight:700;font-size:15px;line-height:24px;text-align:center}
+.ferr{margin:6px 0 0;color:#ff8a7a;font-size:14px;min-height:0}.ferr:empty{display:none}
 </style>
 </body>
 </html>
