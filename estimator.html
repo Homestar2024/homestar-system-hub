@@ -307,7 +307,7 @@ function result(){
    '<div class="lbl" style="margin-top:12px">Based on your selections, we estimate your system at around</div><div class="est">'+money(E.est)+'</div>'+
    '<div class="mo">Finance for as low as '+money(E.est*PAY)+'/month</div></div>'+
    '<div class="reb">Your new system may qualify for provincial and federal rebates.</div>';
- if(notes.length) h+='<div class="box"><h3>Based on your answers</h3>'+notes.map(x=>'<p style="margin:0 0 6px">'+esc(x)+'</p>').join('')+'</div>';
+ /* Calvin 2026-12-20: 'Based on your answers' write-up removed from the result screen */
  h+=S.booked?'<div class="ok"><b>Request received.</b> We\'ll call you to book your home consultation.</div>':'<button type="button" class="cta" id="book" style="width:100%;margin-top:6px">Book your home consultation</button>';
  h+='<p class="proto">This is an estimate. Proper equipment selection is based on a heat loss calculation, a duct evaluation and your home consultation.</p>';
  return h;
@@ -335,7 +335,7 @@ const inZone=(P,x,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){co
 const inArea=(x,y)=>ZONES.some(P=>inZone(P,x,y));
 let sugg=[],sTimer=null,sSeq=0,lookupDown=false,noMatch=false;
 function addrMsg(){
- if(S.addrOk&&!S.addrManual) return S.town?'<div class="ok">Great, we serve '+esc(S.town)+'.</div>':'<div class="warn">That address is outside our service area (Vancouver Island, the Gulf Islands, Powell River and Bowen Island). You can still continue and we\'ll be in touch.</div>';
+ if(S.addrOk&&!S.addrManual) return S.town?'<div class="ok svc"><span class="gchk" aria-hidden="true">✓</span>Great, we service '+esc(S.town)+'.</div>':'<div class="warn">That address is outside our service area (Vancouver Island, the Gulf Islands, Powell River and Bowen Island). You can still continue and we\'ll be in touch.</div>';
  if(noMatch&&!lookupDown) return '<div class="warn">We can\'t find that address in our service area (Vancouver Island, the Gulf Islands, Powell River and Bowen Island). Check the spelling, or <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
  if(lookupDown) return '<div class="warn">Address lookup isn\'t available right now. Type your full address and <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
  return '';
@@ -452,6 +452,7 @@ h1,h2,h3,.body h2,.brandrow .iq,.big .rng,.big .est{font-family:"Bai Jamjuree",I
 html.embed body{background:transparent}html.embed .site{display:none}
 html.embed .overlay{display:flex;padding:0;background:transparent}html.embed .modal{width:100%;height:100vh;border-radius:0;border:0;box-shadow:none}
 .areas{display:grid;gap:8px}.arow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--field)}.arow.sel{border-color:var(--blue2);background:#13203f}.arow small{display:block;color:var(--soft);font-size:13px}.arow input{margin-top:6px;width:100%;background:#111;border:1px solid var(--line);border-radius:8px;color:#fff;padding:8px 10px;font-size:16px}.qty{display:flex;align-items:center;gap:10px;flex:none}.qty button{width:44px;height:44px;border-radius:10px;border:2px solid #3a3a3a;background:#111;color:#fff;font-size:22px;line-height:1;cursor:pointer}.qty button:disabled{opacity:.35;cursor:default}.qty span{min-width:22px;text-align:center;font-weight:700;font-size:18px}
+.ok.svc{display:flex;align-items:center;gap:10px}.gchk{flex:none;width:24px;height:24px;border-radius:50%;background:#1f9d55;color:#fff;font-weight:700;font-size:15px;line-height:24px;text-align:center}
 </style>
 </body>
 </html>
