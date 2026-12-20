@@ -1,19 +1,67 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>window.EMBED=/[?&]embed=1/.test(location.search);if(EMBED)document.documentElement.classList.add("embed")</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homestar online estimator v1</title>
 <meta name="claude:search" content="A clickable prototype of a home heating and cooling online estimator that opens as a pop-up over a website homepage. Homeowners step through questions about their home, current heating system, what they want and what matters to them, then enter contact details to see price ranges by tier, monthly payments and suggested add-ons. Similar to an instant quote or HVAC price calculator wizard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--blue:#174fd0;--orange:#f88312;--bg:light-dark(#ffffff,#0f1524);--card:light-dark(#ffffff,#18213a);--ink:light-dark(#14213d,#eef2fb);--soft:light-dark(#5b6577,#a9b3c7);--line:light-dark(#dfe4ee,#2c3654);--tint:light-dark(#eef3ff,#1d2a4d);--bl:light-dark(#174fd0,#7ea2ff)}
+:root{color-scheme:dark;--blue:#134fd1;--blue2:#2367ff;--orange:#f58415;--bg:#030303;--card:#111111;--field:#1a1a1a;--ink:#ffffff;--soft:#b9b9b9;--line:#2e2e2e;--tint:#16203a;--bl:#6f9bff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.brandrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.brandrow .logo{height:40px;width:auto;display:block}.brandrow .iq{font-weight:700;font-size:17px;color:#fff;border-left:2px solid #f88312;padding-left:12px;line-height:1.1}@media(max-width:420px){.brandrow .logo{height:34px}.brandrow .iq{font-size:15px}}
+</style>
+
+<style>
+/* Website look (homestarhvac.ca, checked 2026-12-19): black sections, royal blue #134FD1 buttons, orange #F58415 accents, Bai Jamjuree headings, Inter text, 10px corners, dark form fields */
+body{font:16px/1.55 Inter,system-ui,sans-serif;background:var(--bg)}
+h1,h2,h3,.body h2,.brandrow .iq,.big .rng,.big .est{font-family:"Bai Jamjuree",Inter,sans-serif}
+.site header{background:#111;border-bottom:0}.site header .brand{color:#fff}
+.hero{background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)),#1b2433;min-height:60vh}
+.hero h1{color:#fff}.hero h1 em{color:var(--orange);font-style:normal}
+.cta{background:var(--blue);border-radius:10px;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+.cta:hover{background:var(--blue2)}
+.overlay{background:rgba(0,0,0,.7)}
+.modal{background:var(--card);border-radius:10px;border:1px solid #2a2a2a;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.mhead{background:#111;border-bottom:4px solid var(--orange);padding:12px 18px}
+.brandrow{display:flex;align-items:center;gap:14px}
+.logo{display:block;position:relative;overflow:hidden;--h:42px;height:var(--h);width:calc(var(--h)*971/210)}
+.logo img{position:absolute;height:calc(var(--h)*585/210);width:auto;top:calc(var(--h)*-170/210);left:calc(var(--h)*-18/210);max-width:none}
+.brandrow .iq{font-weight:700;font-size:20px;color:#fff;border-left:2px solid var(--orange);padding-left:14px;line-height:1.1;white-space:nowrap}
+.trust{color:#d6d6d6;margin-top:4px}.x{color:#fff}
+.stages .done i{background:var(--blue)}.stages .now i{background:var(--orange)}.stages .now{color:#fff}
+.body h2{font-size:26px;font-weight:700;color:#fff}
+.opt{background:var(--field);border:2px solid var(--line);border-radius:10px;color:#fff}
+.opt:hover{border-color:#4a4a4a}
+.opt.sel{border-color:var(--blue2);background:#13203f}
+.check .opt.sel::before{background:var(--blue2);border-color:var(--blue2);box-shadow:inset 0 0 0 3px var(--field)}
+.field label{font-weight:600;color:#fff}
+.field input,.field select{background:var(--field);border:1px solid var(--line);border-radius:8px;color:#fff}
+.field input::placeholder{color:#8a8a8a}
+.sugg{border-color:var(--line)}.sugg button{background:var(--field);color:#fff}.sugg button:hover{background:#13203f}
+.ok{background:#13203f}
+.examples{background:#161616}.examples svg{background:#222}
+.nav{background:#111;border-top:1px solid #2a2a2a}
+.nav button{background:transparent;border:2px solid #3a3a3a;color:#fff;border-radius:10px}
+.nav .next{background:var(--blue);border-color:var(--blue);color:#fff;text-transform:uppercase;letter-spacing:.02em}
+.nav .next:hover:not(:disabled){background:var(--blue2);border-color:var(--blue2)}
+.big{border:2px solid var(--orange);border-radius:10px;background:#0b0b0b}
+.big .rng{color:#fff}.big .est{color:var(--orange);font-weight:700}
+.big .mo{color:#fff;font-size:16px;font-weight:600;margin-top:2px}
+.reb{background:var(--orange);border-radius:10px}
+.box{background:#161616;border:1px solid #262626;border-radius:10px}
+.sum div{border-bottom-color:var(--line)}.sum button{color:var(--bl)}
+.cta#book{background:var(--blue)}
+@media (max-width:560px){.overlay{padding:0}.modal{width:100%;height:100%;max-height:none;border-radius:0;border:0}.logo{--h:34px}.brandrow{gap:10px}.brandrow .iq{font-size:16px;padding-left:10px}.stages div{font-size:0}.stages div i{margin-bottom:0}.body h2{font-size:22px}}
+/* embed mode: page shown inside the website's pop-up frame */
+html.embed body{background:transparent}html.embed .site{display:none}
+html.embed .overlay{display:flex;padding:0;background:transparent}html.embed .modal{width:100%;height:100vh;border-radius:0;border:0;box-shadow:none}
 </style>
 </head>
 <body>
@@ -34,7 +82,7 @@ button,input{font:inherit;color:inherit}
   <header><div class="brand">Homestar <b>HVAC</b></div><span>Mockup of the homepage behind the pop-up</span></header>
   <section class="hero"><div>
     <h1>Know your price before anyone visits</h1>
-    <p>Answer a few questions about your home and get an instant estimate for a new heat pump or furnace, with payments and the add-ons that fit you.</p>
+    <p>Answer a few questions about your home and get an instant estimate for a new heat pump or furnace.</p>
     <button class="cta" id="open" type="button">Get an instant quote</button>
   </div></section>
   <p class="note">Version 1 test page. Nothing you enter here is sent anywhere yet.</p>
@@ -76,7 +124,7 @@ button,input{font:inherit;color:inherit}
 .sugg button:hover{background:var(--tint)}
 .linkbtn{background:none;border:0;color:var(--bl);text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 .ok{background:var(--tint);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
-.warn{background:light-dark(#fff2e3,#3a2a14);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.warn{background:#3a2a14;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
 .examples{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;padding:12px;border-radius:12px;background:var(--tint)}
 .examples figure{margin:0;text-align:center;font-size:13px;color:var(--soft)}
 .examples svg{width:150px;height:90px;display:block;background:var(--card);border-radius:8px}
@@ -88,7 +136,7 @@ button,input{font:inherit;color:inherit}
 </style>
 <div class="overlay" id="ov" role="dialog" aria-modal="true" aria-labelledby="qtitle">
   <div class="modal">
-    <div class="mhead"><div><div class="brand">Homestar <b>HVAC</b> · Instant estimate</div><div class="trust"><span class="stars">★★★★★</span> 5.0 · 80+ Google reviews</div></div><button class="x" id="close" type="button" aria-label="Close">×</button></div>
+    <div class="mhead"><div><div class="brandrow"><span class="logo" role="img" aria-label="Homestar HVAC Solutions"><img alt="" src="https://homestarhvac.ca/wp-content/uploads/2024/06/Homestar-Logo-1-1024x585.png"></span><span class="iq">Instant quote</span></div><div class="trust"><span class="stars">★★★★★</span> 5.0 · 80+ Google reviews</div></div><button class="x" id="close" type="button" aria-label="Close">×</button></div>
     <div class="stages" id="stages"></div><div class="prog" id="prog"></div>
     <div class="body" id="body"></div>
     <div class="nav" id="nav"><button type="button" id="back">Back</button><button type="button" class="next" id="next">Next</button></div>
@@ -255,6 +303,7 @@ function idxFor(sys,sqft){const s=SIZES[sys],L=sqft*16;
 function heads(st,t){st=st||S;return Math.max(0,(st.rooms==='5+'?5:+st.rooms)-2)*HEAD[t]}
 function price(sys,t,i,st){const v=P[sys][t][i];return v==null?null:v+(sys==='md'?heads(st,t):0)}
 function sizeName(sys,i){const k=SIZES[sys][i];return sys==='gf'?k+'k BTU':(k===0.75?'3/4':k)+' ton'}
+const ISSUE_STEP=0.05,ISSUE_CAP=5;
 function estimate(sys,rec,st){
  st=st||S;const [a,b]=span(st,sys),last=SIZES[sys].length-1;
  let i=idxFor(sys,a),j=idxFor(sys,b),over=false;
@@ -264,7 +313,9 @@ function estimate(sys,rec,st){
  /* if the recommended tier isn't sold at this size, use the nearest tier that is (never a smaller, undersized unit) */
  let rt=rec,est=price(sys,rec,m,st);const ORDER={BT:['BL','LU'],BL:['BT','LU'],LU:['BL','BT']};
  if(est==null)for(const t of ORDER[rec]){const v=price(sys,t,m,st);if(v!=null){est=v;rt=t;break}}
- return {lo:Math.min(...vals),hi:Math.max(...vals),i,j,m,est,rt,over,loadA:a*16,loadB:b*16,
+ /* Calvin's rule 2026-12-19: the more issues they check, the higher the price: +5% per issue on the 'around' price, up to 5 issues (+25%); the range top moves up if needed */
+ const nIss=(st.issues||[]).filter(x=>x!=='None of these').length;if(est!=null)est=Math.round(est*(1+ISSUE_STEP*Math.min(nIss,ISSUE_CAP)));
+ return {lo:Math.min(...vals),hi:Math.max(Math.max(...vals),est||0),i,j,m,est,rt,over,nIss,loadA:a*16,loadB:b*16,
   tiers:TIERS.map(([t,n])=>[t,n,price(sys,t,m,st)])};
 }
 const ADD={ /* [name, ducted price, ductless price] from the Price Book Builder add-ons */
@@ -310,9 +361,8 @@ function result(){
  let h='<h2 id="qtitle">Your estimate, '+esc(S.first.trim())+'</h2><p class="hint">'+esc(SYSNAME[sys])+' · installed, before GST and rebates</p>';
  h+='<div class="big"><div class="lbl">Expected price range</div><div class="rng">'+money(E.lo)+(E.hi>E.lo?' – '+money(E.hi):'')+'</div>'+
    '<div class="lbl" style="margin-top:12px">Based on your selections, we estimate your system at around</div><div class="est">'+money(E.est)+'</div>'+
-   '<div class="mo">Our recommendation: '+esc(recName)+' · payments as low as '+money(E.est*PAY)+'/mo</div></div>'+
+   '<div class="mo">Finance for as low as '+money(E.est*PAY)+'/month</div></div>'+
    '<div class="reb">Your new system may qualify for provincial and federal rebates.</div>';
- h+='<div class="box"><h3>Your three options</h3><div class="addons">'+E.tiers.map(([t,nm,v])=>'<div><span>'+esc(nm)+(t===rec?' <b class="tag">Recommended</b>':'')+'</span><b>'+(v==null?'Custom quote':money(v))+'</b></div>').join('')+'</div></div>';
  if(notes.length) h+='<div class="box"><h3>Based on your answers</h3>'+notes.map(x=>'<p style="margin:0 0 6px">'+esc(x)+'</p>').join('')+'</div>';
  h+=S.booked?'<div class="ok"><b>Request received.</b> We\'ll call you to book your home consultation.</div>':'<button type="button" class="cta" id="book" style="width:100%;margin-top:6px">Book your home consultation</button>';
  h+='<p class="proto">This is an estimate. Proper equipment selection is based on a heat loss calculation, a duct evaluation and your home consultation.</p>';
@@ -403,7 +453,8 @@ document.addEventListener('input',e=>{
 $('next').addEventListener('click',()=>{const L=live();if(!valid(L[S.step].id))return;if(L[S.step].id==='contact'){S.done=true}else if(S.returnToReview){S.returnToReview=false;S.step=live().findIndex(s=>s.id==='review')}else S.step++;render();save();$('body').scrollTop=0});
 $('back').addEventListener('click',()=>{if(S.done){S.done=false;S.booked=false}else if(S.step>0)S.step--;render();save()});
 $('open').addEventListener('click',()=>{$('ov').classList.add('on');render()});
-$('close').addEventListener('click',()=>$('ov').classList.remove('on'));
+if(EMBED){$('ov').classList.add('on');render()}
+$('close').addEventListener('click',()=>{if(EMBED){parent.postMessage({hsEstimator:'close'},'*')}else $('ov').classList.remove('on')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('ov').classList.remove('on')});
 
 function start(d){if(d&&typeof d==='object'&&'step' in d)S=Object.assign(S,d);$('ov').classList.add('on');render()}
