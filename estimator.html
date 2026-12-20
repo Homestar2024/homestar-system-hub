@@ -240,7 +240,7 @@ function dlIdx(sys,t,st){const L=headList(st),sum=L.reduce((a,b)=>a+b,0);
  const i=MDCAP.findIndex((c,k)=>MDZ[t][k]>=L.length&&c*CONNECT>=sum);return i<0?{i:MDCAP.length-1,over:true}:{i,over:false}}
 function price(sys,t,i,st){const v=P[sys][t][i];return v==null?null:v+(sys==='md'?heads(st,t):0)}
 function sizeName(sys,i){const k=SIZES[sys][i];return sys==='gf'?k+'k BTU':(k===0.75?'3/4':k)+' ton'}
-const ISSUE_STEP=0.05,ISSUE_CAP=5;
+const ISSUE_STEP=0,ISSUE_CAP=5; /* Calvin 2026-12-19 11:52 PM: issue-count price rule removed (was +5% per issue) - issues no longer change the price */
 function estimate(sys,rec,st){
  st=st||S;
  if(sys==='sd'||sys==='md'){const per={};let over=false;for(const [t] of TIERS){const r=dlIdx(sys,t,st);over=over||r.over;per[t]={i:r.i,v:price(sys,t,r.i,st)}}
