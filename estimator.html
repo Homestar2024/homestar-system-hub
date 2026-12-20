@@ -331,14 +331,18 @@ function render(){
  if(!S.done&&cur.id==='addr')drawSugg();
 }
 /* Live address suggestions: BC Address Geocoder (free, Province of BC). Service area = mid-Vancouver Island box. */
-// Service area: Vancouver Island + Gulf Islands (incl. Quadra, Cortes, Malcolm, Cormorant, Texada, Lasqueti). Line drawn in the water between the island and the mainland; tested on 71 towns + 25 shoreline addresses 2026-12-19.
+// Service area (Calvin 2026-12-19): Vancouver Island + Gulf Islands (incl. Quadra, Cortes, Malcolm, Cormorant, Texada, Lasqueti), Powell River area (Saltery Bay to Lund, Savary) and Bowen Island. Rest of the Sunshine Coast and Vancouver excluded. Lines drawn in the water; tested 79 towns/shoreline addresses 2026-12-19.
 const AREA={w:-129,s:48.2,e:-122.95,n:50.98};
-const ISLAND=[[-129,48.2],[-123.2,48.2],[-122.95,48.7],[-123.0,48.8],[-123.38,49.10],[-123.6,49.30],[-124.0,49.50],[-124.15,49.63],[-124.35,49.73],[-124.55,49.79],[-124.70,49.85],[-124.92,49.96],[-124.88,50.15],[-125.05,50.25],[-125.25,50.30],[-125.45,50.38],[-125.85,50.41],[-126.3,50.56],[-126.75,50.66],[-127.2,50.72],[-127.6,50.98],[-129,50.98]];
-const inArea=(x,y)=>{let c=false;for(let i=0,j=ISLAND.length-1;i<ISLAND.length;j=i++){const[xi,yi]=ISLAND[i],[xj,yj]=ISLAND[j];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;};
+const ZONES=[
+ [[-129,48.2],[-123.2,48.2],[-122.95,48.7],[-123.0,48.8],[-123.38,49.10],[-123.6,49.30],[-124.0,49.50],[-124.15,49.63],[-124.35,49.73],[-124.55,49.79],[-124.70,49.85],[-124.92,49.96],[-124.88,50.15],[-125.05,50.25],[-125.25,50.30],[-125.45,50.38],[-125.85,50.41],[-126.3,50.56],[-126.75,50.66],[-127.2,50.72],[-127.6,50.98],[-129,50.98]],
+ [[-124.08,49.70],[-124.08,49.90],[-124.5,50.22],[-124.95,50.22],[-124.92,49.96],[-124.70,49.85],[-124.35,49.73],[-124.15,49.63]],
+ [[-123.30,49.32],[-123.42,49.31],[-123.445,49.36],[-123.41,49.385],[-123.38,49.43],[-123.30,49.43]]];
+const inZone=(P,x,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;};
+const inArea=(x,y)=>ZONES.some(P=>inZone(P,x,y));
 let sugg=[],sTimer=null,sSeq=0,lookupDown=false,noMatch=false;
 function addrMsg(){
- if(S.addrOk&&!S.addrManual) return S.town?'<div class="ok">Great, we serve '+esc(S.town)+'.</div>':'<div class="warn">That address is outside our service area (Vancouver Island and the Gulf Islands). You can still continue and we\'ll be in touch.</div>';
- if(noMatch&&!lookupDown) return '<div class="warn">We can\'t find that address in our service area (Vancouver Island and the Gulf Islands). Check the spelling, or <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
+ if(S.addrOk&&!S.addrManual) return S.town?'<div class="ok">Great, we serve '+esc(S.town)+'.</div>':'<div class="warn">That address is outside our service area (Vancouver Island, the Gulf Islands, Powell River and Bowen Island). You can still continue and we\'ll be in touch.</div>';
+ if(noMatch&&!lookupDown) return '<div class="warn">We can\'t find that address in our service area (Vancouver Island, the Gulf Islands, Powell River and Bowen Island). Check the spelling, or <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
  if(lookupDown) return '<div class="warn">Address lookup isn\'t available right now. Type your full address and <button type="button" class="linkbtn" id="usetyped">use it as typed</button>.</div>';
  return '';
 }
