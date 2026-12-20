@@ -1,3 +1,4 @@
+// v1.23 2026-12-20 (Calvin): view settings kept only in the browser (folded board sections, open pipeline groups, picked tabs, KPI tab + period, Maintenance sections, monitoring range/units/columns, timesheet history person) now also live on your account in board/prefs. A browser missing them gets them back on next open (one reload); changes copy up every minute and when the tab is hidden. Built after Claude wiped laptop-Chrome storage on 2026-12-19.
 // v1.22 2026-12-15 (Calvin): pipeline.js?v=15 - Lost and Spam leads (and Rejected estimates) no longer count as open.
 // v1.21 2026-12-13 (Calvin): pipeline.js?v=14 - drag cards between stages; Mark won moves the estimate to Jobs > Won - Not Booked.
 // v1.20 2026-12-10 (Jacob): board.js?v=57 - maintenance stage ticks.
@@ -990,6 +991,21 @@ function NLSearchPage({ data, me, people, route }) {
   </div>`;
 }
 
+const PREF_KEYS = ['hb-lane', 'hb-collapsed', 'hb-pipes', 'hb-sec', 'hb-pipe', 'hb-pipe-hide', 'hb-ctab', 'hb-cghost', 'hb-ktab', 'hb-kper', 'hb-jfilt', 'hb-jsort', 'ts_hwho', 'hm_range', 'hm_brange', 'hm_prange', 'hm_unit', 'hm_shut', 'hm_hidden'];
+let prefTimer = null, prefVis = null;
+const prefSync = async (uid) => {
+  const d = boardDb(sb, uid).doc('board/prefs'); let srv = {};
+  try { const s = await d.get(); srv = (s.exists && s.data() && s.data().keys) || {}; } catch (e) { return; }
+  const ls = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  let restored = 0; PREF_KEYS.forEach((k) => { if (ls(k) === null && typeof srv[k] === 'string') { try { localStorage.setItem(k, srv[k]); restored++; } catch (e) {} } });
+  let again = false; try { again = sessionStorage.getItem('hq-prefs-restored') === '1'; } catch (e) {}
+  if (restored && !again) { try { sessionStorage.setItem('hq-prefs-restored', '1'); } catch (e) {} location.reload(); return; }
+  let last = JSON.stringify(srv);
+  const push = () => { const m = { ...srv }; PREF_KEYS.forEach((k) => { const v = ls(k); if (v !== null) m[k] = v; }); const j = JSON.stringify(m); if (j === last) return; last = j; srv = m; d.set({ keys: m, updated: new Date().toISOString() }).catch(() => {}); };
+  push(); clearInterval(prefTimer); prefTimer = setInterval(push, 60000);
+  if (prefVis) document.removeEventListener('visibilitychange', prefVis); prefVis = () => { if (document.visibilityState === 'hidden') push(); }; document.addEventListener('visibilitychange', prefVis);
+};
+
 function App() {
   const hadSession = useRef(null); const toBoard = useRef(!isDeepLink(START_HASH) && !START_HASH.startsWith('#/board'));
   const route = useHash(); const [session, setSession] = useState(undefined); const [pwFlow, setPwFlow] = useState(LINK.type); const [gate, setGate] = useState(GATE); const [me, setMe] = useState(null); const [data, setData] = useState(null); const [people, setPeople] = useState([]); const [q, setQ] = useState(() => { const m = location.hash.match(/^#\/search\?q=([^&]*)/); return m ? decodeURIComponent(m[1]) : ''; }); const [searchOpen, setSearchOpen] = useState(false); const [boardN, setBoardN] = useState(0);
@@ -998,6 +1014,7 @@ function App() {
   useEffect(() => { if (data && me && toBoard.current) { toBoard.current = false; if (!location.hash.startsWith('#/board')) location.replace('#/board'); } }, [data, me]);
   const reload = async () => { const { data: p } = await sb.from('people').select('*').order('name'); setPeople(p || []); setMe((p || []).find(x => x.id === session.user.id) || { id: session.user.id, name: session.user.email, role: 'member' }); setData(await loadAll()); };
   useEffect(() => { if (session) reload(); }, [session]);
+  useEffect(() => { if (session) prefSync(session.user.id); }, [session]);   // v1.23 settings follow you between browsers
   useEffect(() => { if (!/^\/board\?(.*&)?as=/.test(route)) { try { applyLook(JSON.parse(localStorage.getItem('hb-look') || 'null'), false); } catch (e) {} } }, [route]);   // v0.49: back to your own look after viewing someone else's board
   useEffect(() => { if (!session) return; boardDb(sb, session.user.id).doc('board/view').get().then(s => { if (!s.exists) return; const v = s.data(); if (/^#\/board\?(.*&)?as=/.test(location.hash)) { try { localStorage.setItem('hb-look', JSON.stringify({ theme: v.theme || 'auto', accent: v.accent || 'blue', layout: v.layout === 'new' ? 'new' : 'classic' })); } catch (e) {} } else applyLook(v); }).catch(() => {}); }, [session]);
   useEffect(() => { if (!route.startsWith('/search')) setQ(''); setSearchOpen(false); window.scrollTo(0, 0); }, [route]);
