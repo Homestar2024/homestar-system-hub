@@ -144,6 +144,12 @@ export function mountTools(host, db, extra) {
     import('./timesheets.js?v=30').then(m => { if (!gone) off = m.mountTimesheets(root, extra || {}); }).catch(e => { root.textContent = "Couldn't load Timesheets (" + e.message + '). Reload the page.'; });
     return () => { gone = true; if (off) off(); else root.innerHTML = ''; };
   }
+  if (tool === 'airbalance' && extra && extra.me && extra.me.sees_all_boards) {   // v1.26 Air balancing (airbalance.js, Calvin 2026-12-22)
+    let off = null, gone = false;
+    root.innerHTML = '<div style="padding:12px;color:var(--muted)">Loading Air balancing…</div>';
+    import('./airbalance.js?v=1').then(m => { if (!gone) off = m.mountAir(root, extra || {}); }).catch(e => { root.textContent = "Couldn't load Air balancing (" + e.message + '). Reload the page.'; });
+    return () => { gone = true; if (off) off(); else root.innerHTML = ''; };
+  }
   if (tool === 'hvac') {   // v0.38 HVAC Monitoring (hvacmon.js)
     let off = null, gone = false;
     root.innerHTML = '<div class="muted" style="padding:12px">Loading HVAC Monitoring…</div>';
@@ -155,6 +161,7 @@ export function mountTools(host, db, extra) {
       <div class="grid"><a class="tool" href="#/tools/timesheets"><div class="i">⏱️</div><b>Timesheets</b><span class="muted">Build your pay-period timesheet from Housecall Pro in seconds, send it to Harlow, and track banked hours.</span></a>
       <a class="tool" href="#/tools/pricing"><div class="i">💲</div><b>Pricing</b><span class="muted">Price an install, service call or repair from the company rate model in under a minute.</span></a>
       <a class="tool" href="#/tools/hvac"><div class="i">🌡️</div><b>HVAC Monitoring</b><span class="muted">Live temperatures and power from monitored homes: one graph per house, any timeframe.</span></a>
+      ${extra && extra.me && extra.me.sees_all_boards ? '<a class="tool" href="#/tools/airbalance"><div class="i">🌬️</div><b>Air balancing</b><span class="muted">Set up, balance and report an air balancing job from your drawing and TECA sheets.</span></a>' : ''}
       <div class="tool soon"><div class="i">➕</div><b>More coming</b><span class="muted">Next tools go here.</span></div></div>`;
     return () => { root.innerHTML = ''; };
   }

@@ -142,6 +142,7 @@ const ICON = {
  jobcost: '<svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
  timesheets: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
  pricing: '<svg class="i" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+ airbalance: '<svg class="i" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a3 3 0 1 1-3 3"/></svg>',
  hvac: '<svg class="i" viewBox="0 0 24 24"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -158,6 +159,12 @@ export function mountToolsNew(host, db, extra) {
   import('./timesheets.js?v=30').then(m => { if (!gone) off = m.mountTimesheets(R0, { ...(extra || {}), look: 'new', css: TS_CSS }); }).catch(e => { R0.textContent = "Couldn't load Timesheets (" + e.message + '). Reload the page.'; });
   return () => { gone = true; if (off) off(); else R0.innerHTML = ''; };
  }
+  if (tool === 'airbalance' && extra && extra.me && extra.me.sees_all_boards) {   // v1.26 Air balancing (airbalance.js, Calvin 2026-12-22)
+    let off = null, gone = false;
+    R0.innerHTML = '<div style="padding:12px;color:var(--muted)">Loading Air balancing…</div>';
+    import('./airbalance.js?v=1').then(m => { if (!gone) off = m.mountAir(R0, extra || {}); }).catch(e => { R0.textContent = "Couldn't load Air balancing (" + e.message + '). Reload the page.'; });
+    return () => { gone = true; if (off) off(); else R0.innerHTML = ''; };
+  }
  R0.innerHTML = `<style>${BASE}</style><div class="k" id="k"><div id="tv"></div></div>`;
  const K_ = R0.getElementById('k'), T = R0.getElementById('tv'); const offs = [];
  const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -174,7 +181,8 @@ export function mountToolsNew(host, db, extra) {
   const TOOLS = [['jobcost', 'Job cost calculator', 'Paste an HCP job – get subtotal, GST, rebate and what the customer pays.', 'New', 'accent'],
    ['timesheets', 'Timesheets', 'Build your pay period from HCP, send it to Harlow, track banked hours and sick days.', '', 'green'],
    ['pricing', 'Pricing', 'Price an install, service repair or diagnostic from the company rate model.', 'Rates as of ' + String(RATES.asOf).split(' ')[0], 'muted'],
-   ['hvac', 'HVAC Monitoring', 'Live temperatures and power from monitored homes.', '', 'green']].filter(t => !(noJC && t[0] === 'jobcost'));
+   ['airbalance', 'Air balancing', 'Set up, balance and report a job from your drawing and TECA sheets.', '', 'accent'],
+   ['hvac', 'HVAC Monitoring', 'Live temperatures and power from monitored homes.', '', 'green']].filter(t => !(noJC && t[0] === 'jobcost') && (t[0] !== 'airbalance' || noJC));   // Air balancing: Calvin only until he shares it
   const drawHome = (badge) => { T.innerHTML = `<div class="top"><div><h1>Tools</h1><div class="sub">Homestar's own tools</div></div></div>
    <div class="tgrid">${TOOLS.map(([k, n, d, st, c]) => { const b = badge[k] != null ? badge[k] : st; return `<a class="tool" href="#/tools/${k}"><span class="tic">${ICON[k]}</span><div><b>${n}</b><p>${d}</p>${b ? `<span class="badge" style="--c:var(--${c})">${esc(b)}</span>` : ''}</div><span class="chev">›</span></a>`; }).join('')}</div>`; };
   const badge = {}; drawHome(badge);
