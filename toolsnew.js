@@ -162,7 +162,7 @@ export function mountToolsNew(host, db, extra) {
   if (tool === 'airbalance' && extra && extra.me && extra.me.sees_all_boards) {   // v1.26 Air balancing (airbalance.js, Calvin 2026-12-22)
     let off = null, gone = false;
     R0.innerHTML = '<div style="padding:12px;color:var(--muted)">Loading Air balancing…</div>';
-    import('./airbalance.js?v=4').then(m => { if (!gone) off = m.mountAir(R0, extra || {}); }).catch(e => { R0.textContent = "Couldn't load Air balancing (" + e.message + '). Reload the page.'; });
+    import('./airbalance.js?v=5').then(m => { if (!gone) off = m.mountAir(R0, extra || {}); }).catch(e => { R0.textContent = "Couldn't load Air balancing (" + e.message + '). Reload the page.'; });
     return () => { gone = true; if (off) off(); else R0.innerHTML = ''; };
   }
  R0.innerHTML = `<style>${BASE}</style><div class="k" id="k"><div id="tv"></div></div>`;

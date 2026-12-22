@@ -1,9 +1,9 @@
 // Homestar HQ - AIR BALANCING tool (v1.0, Calvin 2026-12-22). #/tools/airbalance[/<project id>/<step>]
 // Files: airbalance.js (screens), ab_core.js (maths + readers for Calvin's PDFs), ab_pdf_read.js (pdf.js glue), ab_report.js (branded PDF), ab_title.png, ab_logo.png.
 // Data: db/040 air_projects (one row per project, everything in data) + storage bucket air-files. Edge function air-read reads scans and submittals.
-import * as C from './ab_core.js?v=4';
+import * as C from './ab_core.js?v=5';
 import { pdfPages, sampleColours, wallMap } from './ab_pdf_read.js?v=2';
-import { buildReport, niceDate } from './ab_report.js?v=4';
+import { buildReport, niceDate } from './ab_report.js?v=5';
 
 const PJ = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
 let _pj = null, _pl = null;
@@ -126,7 +126,7 @@ export function mountAir(root, extra) {
     if (gone) return; dirty = false; conflict = false;
     if (data) { row = { id, version: data.version, name: data.name }; P = norm(data.data); if (loc && loc.dirty) { if (loc.row.version === data.version) { P = norm(loc.data); dirty = true; } else { P = norm(loc.data); row.version = loc.row.version; dirty = true; } } }
     else { row = loc.row; P = norm(loc.data); dirty = !!loc.dirty; }
-    keep(); step = STEPS.some(x => x[0] === s) ? s : P.step || 'client'; if (!fromPop) go(id, step); else go(id, step, true); draw(); if (dirty) push(); pdfjs().catch(() => {}); pdflib().catch(() => {});
+    keep(); step = STEPS.some(x => x[0] === s) ? s : P.step || 'client'; if (!fromPop) go(id, step); else go(id, step, true); draw(); if (dirty) push(); upgrade(); pdfjs().catch(() => {}); pdflib().catch(() => {});
     const old = LS.mine().map(k => [k, LS.get(k)]).filter(x => x[1] && !x[1].dirty).sort((a, b) => b[1].at - a[1].at).slice(8); old.forEach(x => LS.del(x[0]));
   }
 
@@ -286,11 +286,13 @@ export function mountAir(root, extra) {
   }
   function mergeDrawing(b) {
     const map = b.units.map(x => { const ty = C.isHrv(x.tag) ? 'hrv' : 'ah'; let u = P.units.find(k => k.tag.toUpperCase() === x.tag) || P.units.find(k => k.auto && k.type === ty); if (u && u.auto) { u.tag = x.tag; delete u.auto; u.terminals = u.terminals.filter(t => !t.auto || t.lock || t.r.some(v => C.n(v) != null)); } if (!u) { u = C.newUnit(x.tag); P.units.push(u); } return u; });
-    const used = new Set(), ids = []; b.terminals.forEach(t => { const u = map[t.unit]; let o = u.terminals.find(x => x.code === t.code && !used.has(x.id)); if (!o) { o = C.newTerm(t.kind, t.code); u.terminals.push(o); } used.add(o.id); ids.push(o.id); delete o.auto; o.dw = { size: t.size || '', design: t.design == null ? '' : String(t.design), area: t.area || (o.dw || {}).area || '' }; o.box = t.box; if (t.check) o.check = t.check; o._n = t.near; });
+    const used = new Set(), ids = []; b.terminals.forEach(t => { const u = map[t.unit]; let o = u.terminals.find(x => x.code === t.code && !used.has(x.id)); if (!o) { o = C.newTerm(t.kind, t.code); u.terminals.push(o); } used.add(o.id); ids.push(o.id); delete o.auto; if (!o.dw && o.box) ['size', 'design'].forEach(k => { if (o[k] !== '' && t[k] && String(o[k]) !== String(t[k])) o.lock = { ...(o.lock || {}), [k]: true }; }); o.dw = { size: t.size || '', design: t.design == null ? '' : String(t.design), area: t.area || (o.dw || {}).area || '' }; o.box = t.box; if (t.check) o.check = t.check; o._n = t.near; });
     P.units.forEach(u => u.terminals.forEach(o => { if (o._n) o.near = o._n.map(n => ({ id: ids[n.i], d: +n.d.toFixed(4), w: n.w })); delete o._n; }));
     P.units.sort((a, b) => (a.type === 'hrv') - (b.type === 'hrv'));
   }
   // drawing only, no duct sizing sheet: read the room names off the plan as a picture (they are shapes, not text)
+  // projects started before v1.28: read the drawing once more so the checklists-first rule applies. Not once balancing has started.
+  async function upgrade() { const R = P, T = P.units.flatMap(u => u.terminals); if (!T.some(t => t.box) || T.some(t => t.dw) || T.some(t => (t.r || []).some(v => C.n(v) != null))) return; for (const a of P.attachments.filter(x => x.type === 'blueprint')) await readFile(a, true); if (R === P && ['drawing', 'files'].includes(step)) draw(); }
   async function roomsOffDrawing() {
     const R = P; if (P.reads.duct || !P.units.some(u => u.type === 'ah' && u.terminals.some(t => t.dw && !t.area))) return;
     for (const a of P.attachments.filter(x => x.type === 'blueprint')) { busy[a.id] = 'Reading room names off the drawing. About a minute…'; if (step === 'files') draw();
