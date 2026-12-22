@@ -190,7 +190,7 @@ export const newTerm = (kind, code) => ({ id: uid(), kind, code: code || '', siz
 // HRV grilles have no room name on the drawing: match them to the checklist rooms by airflow share first, then by the nearest supply terminal
 function guessHrvRooms(u, hrv, ah) {
   const S = u.terminals.filter(t => t.kind === 'S' && !t.area); if (S.length === 1 && hrv.supply.length === 1) { S[0].area = hrv.supply[0].area; }
-  let E = u.terminals.filter(t => t.kind === 'E' && !t.area), Z = hrv.exhaust.filter(z => !u.terminals.some(t => t.area === z.area)); if (!E.length || E.length !== Z.length || E.length !== u.terminals.filter(t => t.kind === 'E').length) return;
+  let E = u.terminals.filter(t => t.kind === 'E' && !t.area), Z = hrv.exhaust.filter(z => !u.terminals.some(t => t.area === z.area)); if (!E.length || E.length !== Z.length) return;
   const te = sum(E, t => t.design), tz = sum(Z, z => z.cfm); const put = (t, z, why) => { t.area = z.area; if (why) t.check = why; E = E.filter(x => x !== t); Z = Z.filter(x => x !== z); };
   if (te && tz) for (const z of [...Z]) { const m = E.filter(t => Math.abs(N0(t.design) / te - z.cfm / tz) < 0.02), same = Z.filter(q => q.cfm === z.cfm); if (m.length === 1 && same.length === 1) put(m[0], z); }
   if (Z.length === 1 && E.length === 1) return put(E[0], Z[0]);

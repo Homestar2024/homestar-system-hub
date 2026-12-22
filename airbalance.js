@@ -1,9 +1,9 @@
 // Homestar HQ - AIR BALANCING tool (v1.0, Calvin 2026-12-22). #/tools/airbalance[/<project id>/<step>]
 // Files: airbalance.js (screens), ab_core.js (maths + readers for Calvin's PDFs), ab_pdf_read.js (pdf.js glue), ab_report.js (branded PDF), ab_title.png, ab_logo.png.
 // Data: db/040 air_projects (one row per project, everything in data) + storage bucket air-files. Edge function air-read reads scans and submittals.
-import * as C from './ab_core.js?v=1';
+import * as C from './ab_core.js?v=2';
 import { pdfPages, sampleColours } from './ab_pdf_read.js?v=1';
-import { buildReport, niceDate } from './ab_report.js?v=1';
+import { buildReport, niceDate } from './ab_report.js?v=2';
 
 const PJ = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
 let _pj = null, _pl = null;

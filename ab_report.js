@@ -1,5 +1,5 @@
 // Homestar HQ - Air Balancing: branded PDF report (v1.0, 2026-12-22). buildReport(P, { lib, title, logo, drawings }) -> Uint8Array. lib = pdf-lib; title/logo = PNG bytes; drawings = [{ jpg, w, h }].
-import * as C from './ab_core.js?v=1';
+import * as C from './ab_core.js?v=2';
 const W = 612, H = 792, M = 36;
 const clean = (s) => String(s ?? '').replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]/g, '"').replace(/\u2264/g, '<=').replace(/\u2265/g, '>=').replace(/\u2212/g, '-').replace(/[\r\t]/g, ' ').replace(/[^\n\x20-\x7e\u00a0-\u00ff\u2013\u2014\u2022\u2026\u20ac]/g, '');
 const f0 = (v) => (v == null || !isFinite(v) ? '' : String(Math.round(v))), pc = (v) => (v == null || !isFinite(v) ? '' : Math.round(v * 100) + '%');
