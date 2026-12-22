@@ -187,27 +187,49 @@ export function sniff(pages) { const s = pages.slice(0, 2).map(p => p.items.map(
 // P.reads = { blueprint, duct, cfm, hrv, loss }. Fills blanks; never overwrites something typed in. Returns the list of cross-check findings.
 export const newUnit = (tag, type) => ({ id: uid(), tag, type: type || (isHrv(tag) ? 'hrv' : 'ah'), sheet: {}, terminals: [], basis: 'scaled', rounds: 1 });
 export const newTerm = (kind, code) => ({ id: uid(), kind, code: code || '', size: '', ak: '', design: '', area: '', room: '', r: [], temp: '' });
-// HRV grilles have no room name on the drawing: match them to the checklist rooms by airflow share first, then by the nearest supply terminal
-function guessHrvRooms(u, hrv, ah) {
-  const S = u.terminals.filter(t => t.kind === 'S' && !t.area); if (S.length === 1 && hrv.supply.length === 1) { S[0].area = hrv.supply[0].area; }
-  let E = u.terminals.filter(t => t.kind === 'E' && !t.area), Z = hrv.exhaust.filter(z => !u.terminals.some(t => t.area === z.area)); if (!E.length || E.length !== Z.length) return;
-  const te = sum(E, t => t.design), tz = sum(Z, z => z.cfm); const put = (t, z, why) => { t.area = z.area; if (why) t.check = why; E = E.filter(x => x !== t); Z = Z.filter(x => x !== z); };
-  if (te && tz) for (const z of [...Z]) { const m = E.filter(t => Math.abs(N0(t.design) / te - z.cfm / tz) < 0.02), same = Z.filter(q => q.cfm === z.cfm); if (m.length === 1 && same.length === 1) put(m[0], z); }
-  if (Z.length === 1 && E.length === 1) return put(E[0], Z[0]);
-  const sup = ah.flatMap(a => a.terminals.filter(t => t.kind === 'S' && t.box && t.area)); const pairs = [];
-  Z.forEach(z => E.forEach(t => { if (!t.box) return; sup.forEach(s => { if (s.box.p === t.box.p && matchRoom(z.area, [{ id: 'x', name: s.area }])) pairs.push([Math.hypot((s.box.x - t.box.x) * 1.3, s.box.y - t.box.y), t, z]); }); }));
-  pairs.sort((a, b) => a[0] - b[0]).forEach(([, t, z]) => { if (E.includes(t) && Z.includes(z)) put(t, z, 'Room taken from the nearest supply register. Check it.'); });
+// grille symbol for each label: nearest small same-colour circle/square on the drawing (the label itself is often drawn in the next room)
+export function placeGrilles(b, pages) {
+  const at = (t) => ({ x: t.box.x + t.box.w / 2, y: t.box.y + t.box.h / 2 }); b.terminals.forEach(t => { if (t.box) t.pos = at(t); });
+  pages.forEach((pg, p) => { const big = Math.max(pg.w, pg.h), text = pg.items.map(i => ({ x: i.x + i.w / 2, y: i.y + i.h / 2 })); const S = (pg.shapes || []).filter(s => Math.max(s.w, s.h) < big * 0.045 && !text.some(q => Math.abs(q.x - s.x) < s.w / 2 && Math.abs(q.y - s.y) < s.h / 2)); const pairs = [];
+    b.terminals.forEach(t => { if (!t.box || t.box.p !== p || t.hue == null) return; S.forEach(s => { const h = hue(s.color); if (h == null || hueGap(h, t.hue) > 28) return; const d = Math.hypot(t.pos.x * pg.w - s.x, t.pos.y * pg.h - s.y); if (d < big * 0.1) pairs.push([d, t, s]); }); });
+    const T = new Set(), U = new Set(); pairs.sort((x, y) => x[0] - y[0]).forEach(([, t, s]) => { if (T.has(t) || U.has(s)) return; T.add(t); U.add(s); t.pos = { x: s.x / pg.w, y: s.y / pg.h }; }); });
 }
+// for every HRV grille: each supply register on the same page, how far away it is and how many walls are between (null = walls could not be read)
+export function sightLines(b, pages, walls) {
+  b.terminals.forEach(t => { if (!t.pos || !b.units[t.unit] || !isHrv(b.units[t.unit].tag)) return; t.near = b.terminals.map((s, i) => { if (s.kind !== 'S' || !s.pos || s.box.p !== t.box.p || isHrv(b.units[s.unit].tag)) return null; const pg = pages[t.box.p], w = walls[t.box.p]; return { i, d: Math.hypot((s.pos.x - t.pos.x) * pg.w, (s.pos.y - t.pos.y) * pg.h) / pg.w, w: w && w.ok ? w.between(t.pos.x, t.pos.y, s.pos.x, s.pos.y) : null }; }).filter(Boolean).sort((x, y) => x.d - y.d); });
+}
+// Rooms for HRV grilles that are not named on the drawing (Calvin 2026-12-22): 1) the HRV checklist where only one grille fits, 2) the supply register in the same room on the drawing. Typed-in rooms are never touched; guesses are redone whenever something new is read.
+function guessHrvRooms(P, hrv) {
+  const ah = P.units.filter(u => u.type === 'ah'), hv = P.units.filter(u => u.type === 'hrv'); const sup = new Map(ah.flatMap(u => u.terminals.filter(t => t.kind === 'S').map(t => [t.id, t])));
+  hv.forEach(u => {
+    u.terminals.forEach(t => { if (t.areaGuess) { t.area = ''; delete t.areaGuess; delete t.areaNote; } });
+    let L = u.terminals.filter(t => !t.area && !t.areaSet); const put = (t, area, why) => { if (t.area || t.areaSet) return; t.area = area; t.areaGuess = true; if (why) t.areaNote = why; L = L.filter(x => x !== t); };
+    const near = (t) => (t.near || []).map(n => ({ ...n, s: sup.get(n.id) })).filter(n => n.s && n.s.area), same = (t) => near(t).filter(n => !n.w);
+    if (hrv && hv.length === 1) {
+      const S = L.filter(t => t.kind === 'S'); if (S.length === 1 && hrv.supply.length === 1) put(S[0], hrv.supply[0].area);
+      // every grille takes its checklist slot, typed-in ones included, so editing one room never moves another
+      let E = u.terminals.filter(t => t.kind === 'E'), Z = [...hrv.exhaust]; const typed = E.filter(t => t.area);
+      if (E.length && E.length === Z.length) { const te = sum(E, t => t.design), tz = sum(Z, z => z.cfm); const fix = (t, z, why) => { put(t, z.area, why); E = E.filter(x => x !== t); Z = Z.filter(x => x !== z); };
+        typed.forEach(t => { const z = Z.find(z => matchRoom(z.area, [{ id: 'x', name: t.area }])); if (z) fix(t, z); });
+        if (te && tz) for (const z of [...Z]) { const m = E.filter(t => Math.abs(N0(t.design) / te - z.cfm / tz) < 0.02); if (m.length === 1 && Z.filter(q => q.cfm === z.cfm).length === 1) fix(m[0], z); }
+        const pairs = []; E.forEach(t => same(t).forEach(n => Z.forEach(z => { if (matchRoom(z.area, [{ id: 'x', name: n.s.area }])) pairs.push([n.d, t, z, n]); })));
+        pairs.sort((a, b) => a[0] - b[0]).forEach(([, t, z, n]) => { if (E.includes(t) && Z.includes(z)) fix(t, z, seen(n)); }); if (E.length === 1 && Z.length === 1) fix(E[0], Z[0], 'The only checklist room left. Check it.'); }
+    }
+    L.slice().forEach(t => { const c = same(t); if (!c.length) { if (near(t).length && t.near.every(n => n.w)) t.areaNote = 'No supply register in this room. Type the room in.'; else delete t.areaNote; return; }
+      const a = c[0], o = c.find(n => n.s.area !== a.s.area && n.d < a.d * 1.6), R = o && a.s.room && a.s.room === o.s.room && (P.rooms || []).find(r => r.id === a.s.room); put(t, R ? R.name : a.s.area, seen(a)); });
+  });
+}
+const seen = (n) => (n.w === 0 ? `Same room as supply ${n.s.code} on the drawing.` : `Nearest supply is ${n.s.code}. Check it.`);
 export function fillFromReads(P) {
   const { duct, cfm, hrv } = P.reads || {}; const set = (o, k, v) => { if ((o[k] == null || o[k] === '') && v != null && v !== '') o[k] = v; };
   if (cfm) { P.rooms = P.rooms && P.rooms.length ? P.rooms : cfm.rooms.map(r => ({ id: r.id, name: r.name, heat: r.heat, cool: r.cool, larger: r.larger })); }
   const ah = P.units.filter(u => u.type === 'ah'), hv = P.units.filter(u => u.type === 'hrv');
-  if (duct && ah.length) duct.runs.forEach(d => { const c = ah.flatMap(u => u.terminals.filter(t => t.code === d.code)); if (c.length === 1) { set(c[0], 'area', d.area); set(c[0], 'size', d.size); set(c[0], 'design', d.cfm); } });
-  if (duct && ah.length === 1) duct.returns.forEach(d => { const t = ah[0].terminals.find(x => x.code === d.code); if (t) { set(t, 'area', d.area); set(t, 'size', d.grille); } });
+  if (duct && ah.length) duct.runs.forEach(d => { const c = ah.flatMap(u => u.terminals.filter(t => t.code === d.code)); if (c.length === 1) { if (!c[0].areaSet) set(c[0], 'area', d.area); set(c[0], 'size', d.size); set(c[0], 'design', d.cfm); } });
+  if (duct && ah.length === 1) duct.returns.forEach(d => { const t = ah[0].terminals.find(x => x.code === d.code); if (t) { if (!t.areaSet) set(t, 'area', d.area); set(t, 'size', d.grille); } });
   const sys = (cfm && (cfm.heatCfm || cfm.coolCfm)) || (duct && duct.cfm); if (ah.length === 1) { set(ah[0], 'sysCfm', sys); set(ah[0].sheet, 'fan_des', sys); }
   if (hrv && hv.length === 1) { const s = hv[0].sheet; set(s, 'make', hrv.make); set(s, 'model', hrv.model); set(s, 'fan_des', hrv.cfm); set(s, 'esp_des', hrv.esp); }
-  if (hrv && hv.length === 1) guessHrvRooms(hv[0], hrv, ah);
   (P.units || []).forEach(u => u.type === 'ah' && u.terminals.forEach(t => { if (!t.room && t.kind === 'S') t.room = matchRoom(t.area, P.rooms); }));
+  guessHrvRooms(P, hrv);
 }
 export function crossCheck(P) {
   const { duct, cfm, hrv } = P.reads || {}, F = []; const ok = (m) => F.push({ ok: true, m }), bad = (m) => F.push({ ok: false, m }); const ah = P.units.filter(u => u.type === 'ah'), hv = P.units.filter(u => u.type === 'hrv');
