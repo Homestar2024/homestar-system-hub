@@ -63,6 +63,11 @@ export function targets(unit, rooms) {
   return { t: out, info };
 }
 export const TOL = 10;
+// the sides of a unit that get a hood total: [kind, terminals, airflow field, word]
+export const sideOf = (u) => (u.type === 'hrv' ? [['S', (u.terminals || []).filter(t => supSide(u, t)), 'sysCfm', 'supply'], ['E', secOf(u, 'E'), 'sysCfmE', 'exhaust']] : [['S', secOf(u, 'S'), 'sysCfm', 'supply']]).filter(x => x[1].length);
+export const hoodTotal = (L, r) => (L.length && L.every(t => n((t.r || [])[r]) != null) ? sum(L, t => t.r[r]) : null);
+// HRV: measured supply against measured exhaust, once both sides are fully read
+export function hrvBalance(u, r) { if (u.type !== 'hrv') return null; const s = hoodTotal((u.terminals || []).filter(t => supSide(u, t)), r), e = hoodTotal(secOf(u, 'E'), r); if (s == null || e == null || !Math.max(s, e)) return null; const gap = Math.abs(s - e) / Math.max(s, e) * 100; return { s, e, gap, ok: gap <= TOL + 1e-9 }; }
 // One round of one section. dev = how far a terminal sits from the average of everything read so far; a flow hood that reads low or high by the same % cancels out.
 export function round(terms, tg, r) {
   const rows = terms.map(t => ({ t, target: tg[t.id] || 0, m: n((t.r || [])[r]) }));

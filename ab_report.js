@@ -1,5 +1,5 @@
 // Homestar HQ - Air Balancing: branded PDF report (v1.0, 2026-12-22). buildReport(P, { lib, title, logo, drawings }) -> Uint8Array. lib = pdf-lib; title/logo = PNG bytes; drawings = [{ jpg, w, h }].
-import * as C from './ab_core.js?v=6';
+import * as C from './ab_core.js?v=7';
 const W = 612, H = 792, M = 36;
 const clean = (s) => String(s ?? '').replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]/g, '"').replace(/\u2264/g, '<=').replace(/\u2265/g, '>=').replace(/\u2212/g, '-').replace(/[\r\t]/g, ' ').replace(/[^\n\x20-\x7e\u00a0-\u00ff\u2013\u2014\u2022\u2026\u20ac]/g, '');
 const f0 = (v) => (v == null || !isFinite(v) ? '' : String(Math.round(v))), pc = (v) => (v == null || !isFinite(v) ? '' : Math.round(v * 100) + '%');
@@ -60,6 +60,7 @@ export async function buildReport(P, { lib, title, logo, drawings }) {
     // how it was balanced + result
     const res = Object.keys(C.KINDS).map(k => { const L = C.secOf(u, k); if (L.length < 2) return null; const r = C.round(L, tg, lr); return r.complete ? { k, r } : null; }).filter(Boolean); const S = info.S || (u.type === 'hrv' && info.F) || info.E; const txt = [];
     if (usesT && S) txt.push({ scaled: `Target CFM = design CFM x ${S.k.toFixed(3)}, so the terminals add up to the airflow the unit delivers (${f0(S.total)} of ${f0(S.design)} CFM design).`, mid: `Target CFM = the midpoint between each room's heating and cooling airflow, adding up to the unit's ${f0(S.total)} CFM.`, heat: `Target CFM = each room's heating airflow, adding up to the unit's ${f0(S.total)} CFM.`, cool: `Target CFM = each room's cooling airflow, adding up to the unit's ${f0(S.total)} CFM.`, design: '' }[S.used]);
+    const hb = C.hrvBalance(u, lr); if (hb) txt.push(`Measured supply ${f0(hb.s)} CFM and exhaust ${f0(hb.e)} CFM, ${Math.round(hb.gap)}% apart.`);
     if (res.length) { txt.push('Balanced proportionally: each terminal is set to the same share of its target as the others.'); res.forEach(({ k, r }) => txt.push(`${C.KINDS[k]} result: every terminal is within ${Math.ceil(r.worst - 1e-9)}% of the system average.`)); }
     const L2 = txt.filter(Boolean).flatMap(s => wrap(s, R, 8.8, W - 2 * M - 16)); if (L2.length) { room(L2.length * 12 + 14); box(M, y, W - 2 * M, L2.length * 12 + 10, { f: SOFT }); box(M, y, 3, L2.length * 12 + 10, { f: ORANGE, nb: true }); L2.forEach((l, i) => T(l, M + 10, y + 13 + i * 12, { z: 8.8 })); y += L2.length * 12 + 18; }
     if (u.notes) { const l = wrap(u.notes, R, 9, W - 2 * M - 16); room(l.length * 12 + 26); T('Notes', M, y + 10, { b: 1, z: 9 }); l.forEach((q, i) => T(q, M, y + 24 + i * 12, { z: 9 })); }
