@@ -65,8 +65,20 @@ export function targets(unit, rooms) {
 export const TOL = 10;
 // Return air % on the equipment sheet (Calvin 2026-12-23): 100% until an outdoor / fresh air CFM is typed, then (fan total - outdoor air) / fan total.
 // Fan total: design column = design fan total, else the airflow the unit delivers; actual column = measured fan total, else the design one.
-export function raPct(u, col) { const s = u.sheet || {}, des = n(s.fan_des) ?? n(u.sysCfm), fan = col === 'act' ? (n(s.fan_act) ?? des) : des, oa = n(s['oa_' + col]); if (!oa) return 100; if (!fan) return null; return Math.max(0, (fan - oa) / fan * 100); }
-export const raTxt = (u, col) => { const v = raPct(u, col); return v == null ? '–' : Math.round(v) + '%'; };
+// ONE fan airflow per air handler (Calvin 2026-12-23: a value shown in two places must be the same value). The Equipment sheet's Fan total
+// (design, measured) IS the airflow the Air terminals targets scale to: measured when there is one, else design; or his latest full-round hood total when he picks that.
+// unit.sysCfm is only the worked-out copy the maths and the report read. HRVs keep their own exhaust / supply airflow boxes.
+export const hoodLatest = (u) => { const L = secOf(u, 'S'); if (L.length < 2) return null; for (let r = nRounds(u) - 1; r >= 0; r--) { const h = hoodTotal(L, r); if (h != null) return { v: Math.round(h), r }; } return null; };
+export function unitAir(u) { const s = u.sheet || {}; if (u.useHood) { const h = hoodLatest(u); if (h) return { v: h.v, src: 'hood', r: h.r }; } if (n(s.fan_act) != null) return { v: n(s.fan_act), src: 'act' }; if (n(s.fan_des) != null) return { v: n(s.fan_des), src: 'des' }; return { v: null, src: '' }; }
+export function syncAir(u) { if (u.type === 'hrv') return u; u.sheet = u.sheet || {}; const a = unitAir(u); u.sysCfm = a.v == null ? '' : String(a.v); return u; }
+// projects saved before the link: the airflow typed on Air terminals becomes the design fan total; a hood-total snapshot becomes 'use my hood total'
+export function linkAir(u) { if (u.type === 'hrv') return u; const s = u.sheet = u.sheet || {}; if (!u.airLinked) { u.airLinked = 1; const sys = n(u.sysCfm); if (sys != null) { if (n(s.fan_des) == null && sys !== n(s.fan_act)) s.fan_des = String(u.sysCfm); else if (sys !== n(s.fan_des) && sys !== n(s.fan_act)) { const L = secOf(u, 'S'); if (Array.from({ length: nRounds(u) }, (_, r) => hoodTotal(L, r)).some(h => h != null && Math.round(h) === Math.round(sys))) u.useHood = true; } } } return syncAir(u); }
+// Outdoor / fresh air an air handler gets = the HRV supplies ducted into it (the terminal's area names the unit, e.g. 'Fan Coil'). Typed value wins; clear = automatic.
+const FEED = /\b(fan ?coil|fcu|air ?handler|ahu|furnace|return( air)?( duct| plenum)?)\b/i, flat = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export function oaFeeds(units, u) { if (!units || u.type === 'hrv') return []; const one = units.filter(x => x.type !== 'hrv').length === 1, tag = flat(u.tag); return units.filter(x => x.type === 'hrv').flatMap(h => (h.terminals || []).filter(t => supSide(h, t) && t.area && (flat(t.area) === tag || (one && FEED.test(t.area)))).map(t => ({ t, h }))); }
+export function oaVal(units, u, col) { const typed = n((u.sheet || {})['oa_' + col]); if (typed != null) return { v: typed, typed: true }; const F = oaFeeds(units, u); if (!F.length) return { v: null, from: F }; if (col === 'des') return { v: sum(F.map(x => x.t), t => t.design), from: F }; const vals = F.map(({ t, h }) => n((t.r || [])[lastRound(h)])); return { v: vals.every(v => v != null) ? vals.reduce((a, b) => a + b, 0) : null, from: F }; }
+export function raPct(u, col, units) { const s = u.sheet || {}, des = n(s.fan_des) ?? n(u.sysCfm), fan = col === 'act' ? (n(s.fan_act) ?? des) : des, oa = oaVal(units, u, col).v; if (!oa) return 100; if (!fan) return null; return Math.max(0, (fan - oa) / fan * 100); }
+export const raTxt = (u, col, units) => { const v = raPct(u, col, units); return v == null ? '–' : Math.round(v) + '%'; };
 // the sides of a unit that get a hood total: [kind, terminals, airflow field, word]
 export const sideOf = (u) => (u.type === 'hrv' ? [['S', (u.terminals || []).filter(t => supSide(u, t)), 'sysCfm', 'supply'], ['E', secOf(u, 'E'), 'sysCfmE', 'exhaust']] : [['S', secOf(u, 'S'), 'sysCfm', 'supply']]).filter(x => x[1].length);
 export const hoodTotal = (L, r) => (L.length && L.every(t => n((t.r || [])[r]) != null) ? sum(L, t => t.r[r]) : null);
@@ -261,7 +273,7 @@ export function fillFromReads(P) {
   ah.forEach(u => u.terminals.forEach(t => { t.room = t.kind === 'S' ? matchRoom(t.area, P.rooms) : ''; }));
   hrvRooms(P, hrv);
   // checklist taken out again: drop what only it had added
-  P.units.forEach(u => { u.terminals = u.terminals.filter(t => !t.auto || t.src || t.lock || (t.r || []).some(v => n(v) != null)); order(u); });
+  P.units.forEach(u => { u.terminals = u.terminals.filter(t => !t.auto || t.src || t.lock || (t.r || []).some(v => n(v) != null)); order(u); syncAir(u); });
 }
 export function crossCheck(P) {
   const { duct, cfm, hrv } = P.reads || {}, F = []; const ok = (m) => F.push({ ok: true, m }), bad = (m) => F.push({ ok: false, m }); const ah = P.units.filter(u => u.type === 'ah'), hv = P.units.filter(u => u.type === 'hrv');
