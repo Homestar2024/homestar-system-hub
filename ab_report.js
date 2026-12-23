@@ -22,9 +22,9 @@ export async function buildReport(P, { lib, title, logo, drawings }) {
 
   // ----- title page (Calvin's Report Title template artwork) -----
   pg = doc.addPage([W, H]); pg.drawImage(bg, { x: 0, y: 0, width: W, height: H });
-  let nz = 27; while (B.widthOfTextAtSize(who, nz) > 470 && nz > 14) nz--; T(who, 50, 330, { b: 1, z: nz }); T('Air Balance Report', 50, 362, { b: 1, z: 22, c: BLUE }); box(50, 374, 92, 3.5, { f: ORANGE, nb: true });
+  let nz = 27; while (B.widthOfTextAtSize(who, nz) > 470 && nz > 14) nz--; T(who, 50, 330, { b: 1, z: nz }); T('Air Balance Report', 50, 362, { b: 1, z: 22 });
   const tr = [['Client:', c.name], ['Project name:', P.name && P.name !== c.name ? P.name : ''], ['Location:', c.address], ['Phone:', c.phone], ['Email:', c.email], ['Consultant / Eng.:', c.engineer], ['Mech. contractor:', c.contractor || 'Homestar HVAC Solutions'], ['Job #:', c.job], ['Date:', niceDate(c.date)]].filter(r => r[1]);
-  tr.forEach(([k, v], i) => { T(k, 50, 470 + i * 19, { b: 1, z: 10.5 }); T(v, 160, 470 + i * 19, { z: 10.5, w: 400 }); });
+  tr.forEach(([k, v], i) => { T(k, 50, 530 + i * 19, { b: 1, z: 10.5 }); T(v, 160, 530 + i * 19, { z: 10.5, w: 400 }); });
 
   const units = P.units || [];
   // ----- equipment data sheets -----
@@ -33,7 +33,7 @@ export async function buildReport(P, { lib, title, logo, drawings }) {
     const tbl = (x, y, w, title, rows, cols) => { const lw = cols ? w * 0.5 : w * 0.38, rh = 18; box(x, y, w, 19, { f: BLUE, s: BLUE }); T(title, x + 6, y + 13, { b: 1, z: 9, c: WHITE }); if (cols) cols.forEach((k, i) => T(k, x + lw + i * (w - lw) / 2, y + 13, { b: 1, z: 8.5, c: WHITE, w: (w - lw) / 2, a: 'c' })); y += 19;
       rows.forEach((r, i) => { box(x, y, w, rh, { f: i % 2 ? SOFT : WHITE }); T(r[0], x + 6, y + 12.5, { b: 1, z: 8.5, w: lw - 8 }); if (cols) { T(r[1] ?? '', x + lw, y + 12.5, { w: (w - lw) / 2 - 4, a: 'c', z: 9.5 }); T(r[2] ?? '', x + lw + (w - lw) / 2, y + 12.5, { w: (w - lw) / 2 - 4, a: 'c', z: 9.5 }); pg.drawLine({ start: { x: x + lw + (w - lw) / 2, y: H - y }, end: { x: x + lw + (w - lw) / 2, y: H - y - rh }, thickness: 0.5, color: LINE }); } else T(r[1] ?? '', x + lw, y + 12.5, { w: w - lw - 6, z: 9.5 }); pg.drawLine({ start: { x: x + lw - 3, y: H - y }, end: { x: x + lw - 3, y: H - y - rh }, thickness: 0.5, color: LINE }); y += rh; }); return y; };
     const hrv = u.type === 'hrv', belt = s.drive === 'belt', lw = 258, rx = M + lw + 12, rw = W - 2 * M - lw - 12;
-    const main = hrv ? 'E' : 'S', tg = C.targets(u, P.rooms), lr = C.lastRound(u), dd = (k) => C.sum(C.secOf(u, k), t => t.design), da = (k) => C.sum(C.secOf(u, k), t => (t.r || [])[lr]);
+    const sec = (k) => (hrv && k === 'S' ? (u.terminals || []).filter(t => C.supSide(u, t)) : C.secOf(u, k)), main = hrv ? 'E' : 'S', tg = C.targets(u, P.rooms), lr = C.lastRound(u), dd = (k) => C.sum(sec(k), t => t.design), da = (k) => C.sum(sec(k), t => (t.r || [])[lr]);
     let a = tbl(M, y, lw, 'Unit data', [['Make', s.make], ['Model #', s.model], ['Serial #', s.serial], ['Type', s.kind], ['Discharge', s.discharge], ...(s.rotation ? [['Rotation', s.rotation]] : []), ['Drive', { direct: 'Direct', belt: 'Belt' }[s.drive] || ''], ...(belt ? [['Sheave make', s.sheave_make], ['Sheave size', s.sheave_size], ['Belt(s)', s.belts]] : [])]) + 12;
     a = tbl(M, a, lw, 'Motor data', [['Make', s.m_make], ['HP / RPM', s.m_hp], ['V / Ph / Hz', s.m_v], ['Amps / SF', s.m_amps], ['Frame', s.m_frame], ...(belt ? [['Sheave make', s.m_sheave_make], ['Sheave size', s.m_sheave_size]] : [])]);
     let b = tbl(rx, y, rw, 'Performance', [['Fan total (CFM)', s.fan_des, s.fan_act], ...(hrv ? [['Exhaust total (CFM)', f0(dd('E')) , f0(da('E') || null)], ['Supply total (CFM)', f0(dd('S') || null), f0(da('S') || null)]] : [['Diffuser total (CFM)', f0(dd('S') || null), f0(da('S') || null)]]), ['Fan RPM', s.rpm_des, s.rpm_act], ['Amps', s.amps_des, s.amps_act], ['Volts', s.volts_des, s.volts_act]], ['Design', 'Actual']) + 12;
