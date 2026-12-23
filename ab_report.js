@@ -1,5 +1,5 @@
 // Homestar HQ - Air Balancing: branded PDF report (v1.0, 2026-12-22). buildReport(P, { lib, title, logo, drawings }) -> Uint8Array. lib = pdf-lib; title/logo = PNG bytes; drawings = [{ jpg, w, h }].
-import * as C from './ab_core.js?v=7';
+import * as C from './ab_core.js?v=8';
 const W = 612, H = 792, M = 36;
 const clean = (s) => String(s ?? '').replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]/g, '"').replace(/\u2264/g, '<=').replace(/\u2265/g, '>=').replace(/\u2212/g, '-').replace(/[\r\t]/g, ' ').replace(/[^\n\x20-\x7e\u00a0-\u00ff\u2013\u2014\u2022\u2026\u20ac]/g, '');
 const f0 = (v) => (v == null || !isFinite(v) ? '' : String(Math.round(v))), pc = (v) => (v == null || !isFinite(v) ? '' : Math.round(v * 100) + '%');
@@ -38,7 +38,7 @@ export async function buildReport(P, { lib, title, logo, drawings }) {
     a = tbl(M, a, lw, 'Motor data', [['Make', s.m_make], ['HP / RPM', s.m_hp], ['V / Ph / Hz', s.m_v], ['Amps / SF', s.m_amps], ['Frame', s.m_frame], ...(belt ? [['Sheave make', s.m_sheave_make], ['Sheave size', s.m_sheave_size]] : [])]);
     let b = tbl(rx, y, rw, 'Performance', [['Fan total (CFM)', s.fan_des, s.fan_act], ...(hrv ? [['Exhaust total (CFM)', f0(dd('E')) , f0(da('E') || null)], ['Supply total (CFM)', f0(dd('S') || null), f0(da('S') || null)]] : [['Diffuser total (CFM)', f0(dd('S') || null), f0(da('S') || null)]]), ['Fan RPM', s.rpm_des, s.rpm_act], ['Amps', s.amps_des, s.amps_act], ['Volts', s.volts_des, s.volts_act]], ['Design', 'Actual']) + 12;
     const E = C.esp(s); b = tbl(rx, b, rw, 'Static pressure (in. w.g.)', [['Suction S.P.', s.sp_suc_des, s.sp_suc_act], ['Discharge S.P.', s.sp_dis_des, s.sp_dis_act], ['Total E.S.P.', s.esp_des, E == null ? '' : E.toFixed(2)]], ['Design', 'Actual']) + 12;
-    b = tbl(rx, b, rw, 'Air mix and filter', [['Outdoor air', s.oa_des, s.oa_act], ['Return air %', s.ra_des, s.ra_act], ['Filter status', s.filter || '', '']], ['Design', 'Actual']);
+    b = tbl(rx, b, rw, 'Air mix and filter', [['Outdoor / fresh air (CFM)', s.oa_des, s.oa_act], ['Return air %', C.raTxt(u, 'des'), C.raTxt(u, 'act')], ['Filter status', s.filter || '', '']], ['Design', 'Actual']);
     y = Math.max(a, b) + 16; box(M, y, W - 2 * M, 19, { f: BLUE, s: BLUE }); T('Remarks', M + 6, y + 13, { b: 1, z: 9, c: WHITE }); const wl = wrap(s.remarks || '', R, 9.5, W - 2 * M - 16); const rh = Math.max(70, Math.min(H - 60 - y - 19, wl.length * 13 + 14)); box(M, y + 19, W - 2 * M, rh); wl.slice(0, Math.floor((rh - 8) / 13)).forEach((l, i) => T(l, M + 8, y + 34 + i * 13, { z: 9.5 }));
   });
   // ----- air terminal data sheets -----

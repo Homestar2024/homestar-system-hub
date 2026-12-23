@@ -147,7 +147,7 @@ export function mountTools(host, db, extra) {
   if (tool === 'airbalance' && extra && extra.me && extra.me.sees_all_boards) {   // v1.26 Air balancing (airbalance.js, Calvin 2026-12-22)
     let off = null, gone = false;
     root.innerHTML = '<div style="padding:12px;color:var(--muted)">Loading Air balancing…</div>';
-    import('./airbalance.js?v=9').then(m => { if (!gone) off = m.mountAir(root, extra || {}); }).catch(e => { root.textContent = "Couldn't load Air balancing (" + e.message + '). Reload the page.'; });
+    import('./airbalance.js?v=10').then(m => { if (!gone) off = m.mountAir(root, extra || {}); }).catch(e => { root.textContent = "Couldn't load Air balancing (" + e.message + '). Reload the page.'; });
     return () => { gone = true; if (off) off(); else root.innerHTML = ''; };
   }
   if (tool === 'hvac') {   // v0.38 HVAC Monitoring (hvacmon.js)

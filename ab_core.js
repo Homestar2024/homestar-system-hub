@@ -63,6 +63,10 @@ export function targets(unit, rooms) {
   return { t: out, info };
 }
 export const TOL = 10;
+// Return air % on the equipment sheet (Calvin 2026-12-23): 100% until an outdoor / fresh air CFM is typed, then (fan total - outdoor air) / fan total.
+// Fan total: design column = design fan total, else the airflow the unit delivers; actual column = measured fan total, else the design one.
+export function raPct(u, col) { const s = u.sheet || {}, des = n(s.fan_des) ?? n(u.sysCfm), fan = col === 'act' ? (n(s.fan_act) ?? des) : des, oa = n(s['oa_' + col]); if (!oa) return 100; if (!fan) return null; return Math.max(0, (fan - oa) / fan * 100); }
+export const raTxt = (u, col) => { const v = raPct(u, col); return v == null ? '–' : Math.round(v) + '%'; };
 // the sides of a unit that get a hood total: [kind, terminals, airflow field, word]
 export const sideOf = (u) => (u.type === 'hrv' ? [['S', (u.terminals || []).filter(t => supSide(u, t)), 'sysCfm', 'supply'], ['E', secOf(u, 'E'), 'sysCfmE', 'exhaust']] : [['S', secOf(u, 'S'), 'sysCfm', 'supply']]).filter(x => x[1].length);
 export const hoodTotal = (L, r) => (L.length && L.every(t => n((t.r || [])[r]) != null) ? sum(L, t => t.r[r]) : null);
