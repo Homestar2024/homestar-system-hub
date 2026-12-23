@@ -39,23 +39,26 @@ export function traverse(t) {
 export const secOf = (unit, kind) => (unit.terminals || []).filter(t => t.kind === kind);
 export const sum = (a, f) => a.reduce((p, c) => p + N0(f(c)), 0);
 // airflow the terminals must add up to, per section
-export const sysFor = (unit, kind) => (kind === 'F' ? null : kind === 'E' ? n(unit.sysCfmE) : n(unit.sysCfm));
+// an HRV's supplies can be marked Supply or Fresh air: together they are the HRV's supply side
+export const supSide = (unit, t) => t.kind === 'S' || (unit.type === 'hrv' && t.kind === 'F');
+export const sysFor = (unit, kind) => (kind === 'F' && unit.type !== 'hrv' ? null : kind === 'E' ? n(unit.sysCfmE) : n(unit.sysCfm));
 // target CFM per terminal id. unit.basis: scaled (design x multiplier) | mid | heat | cool (room loads) | design (no change). rooms = [{ id, name, heat, cool, larger }]
 export function targets(unit, rooms) {
   const out = {}, info = {};
   for (const kind of Object.keys(KINDS)) {
     const T = secOf(unit, kind); if (!T.length) continue;
     const design = sum(T, t => t.design), sys = sysFor(unit, kind), basis = unit.basis || 'scaled';
-    let raw = new Map(T.map(t => [t.id, N0(t.design)])), used = basis;
+    let raw = new Map(T.map(t => [t.id, N0(t.design)])), used = basis, loose = [];
     if (kind === 'S' && ['mid', 'heat', 'cool'].includes(basis)) {
-      const byRoom = {}; T.forEach(t => { if (t.room) (byRoom[t.room] = byRoom[t.room] || []).push(t); });
-      if (T.every(t => t.room && (rooms || []).some(r => r.id === t.room && n(r.heat) != null && n(r.cool) != null))) {
+      const byRoom = {}; const on = (t) => t.room && (rooms || []).some(r => r.id === t.room && n(r.heat) != null && n(r.cool) != null); loose = T.filter(t => !on(t)); T.filter(on).forEach(t => { (byRoom[t.room] = byRoom[t.room] || []).push(t); });
+      if (loose.length < T.length) {   // a supply that isn't on the worksheet (added by hand) keeps its own design CFM
         for (const id in byRoom) { const r = rooms.find(x => x.id === id), g = byRoom[id], ds = sum(g, t => t.design); const want = basis === 'heat' ? N0(r.heat) : basis === 'cool' ? N0(r.cool) : (N0(r.heat) + N0(r.cool)) / 2; g.forEach(t => raw.set(t.id, ds ? want * N0(t.design) / ds : want / g.length)); }
       } else used = 'scaled';
     }
-    const tot = [...raw.values()].reduce((a, b) => a + b, 0); const k = used === 'design' || !sys || !tot ? 1 : sys / tot;
+    const side = unit.type === 'hrv' && (kind === 'S' || kind === 'F') ? sum((unit.terminals || []).filter(t => supSide(unit, t)), t => t.design) : null;
+    const base = side == null ? design : side, tot = side == null ? [...raw.values()].reduce((a, b) => a + b, 0) : side; const k = used === 'design' || !sys || !tot ? 1 : sys / tot;
     T.forEach(t => { out[t.id] = raw.get(t.id) * k; });
-    info[kind] = { design, sys, k, used, fallback: used !== basis, total: tot * k };
+    info[kind] = { design: base, sys, k, used, fallback: used !== basis, loose: used === basis ? loose : [], total: tot * k };
   }
   return { t: out, info };
 }
@@ -216,7 +219,7 @@ function hrvRooms(P, hrv) {
     if (hrv && hv.length === 1) {
       const fixZ = (t, z, why) => { if (!locked(t, 'area')) { t.area = ''; t.areaGuess = true; if (why) t.areaNote = why; } own(t, 'area', z.area); own(t, 'design', z.cfm); };
       // a grille Calvin added himself that isn't on the checklist (e.g. HRV supply to the fan coil) doesn't take up a checklist slot
-      const pool = (k, Z) => { const L = u.terminals.filter(t => t.kind === k); return L.length > Z.length ? L.filter(t => !(locked(t, 'area') && !Z.some(z => matchRoom(z.area, [{ id: 'x', name: t.area }])))) : L; };
+      const pool = (k, Z) => { const L = u.terminals.filter(t => (k === 'S' ? supSide(u, t) : t.kind === k)); const drew = L.some(t => t.dw); return L.length > Z.length ? L.filter(t => (!drew || t.dw || (locked(t, 'area') && t.area)) && !(locked(t, 'area') && !Z.some(z => matchRoom(z.area, [{ id: 'x', name: t.area }])))) : L; };
       const S = pool('S', hrv.supply); if (S.length === 1 && hrv.supply.length === 1) fixZ(S[0], hrv.supply[0]);
       let Z = [...hrv.exhaust], E = pool('E', Z); const even = E.length === Z.length, te = sum(E, drawn), tz = sum(Z, z => z.cfm); const fix = (t, z, why) => { fixZ(t, z, why); E = E.filter(x => x !== t); Z = Z.filter(x => x !== z); };
       E.filter(t => t.area).forEach(t => { const z = Z.find(z => matchRoom(z.area, [{ id: 'x', name: t.area }])); if (z) fix(t, z); });
@@ -229,7 +232,9 @@ function hrvRooms(P, hrv) {
   });
 }
 const seen = (q) => (q.w === 0 ? `Same room as supply ${q.s.code} on the drawing.` : `Nearest supply is ${q.s.code}. Check it.`);
-const order = (u) => { const o = { S: 0, R: 1, E: 2, F: 3 }; u.terminals.sort((a, b) => o[a.kind] - o[b.kind] || (parseInt(a.code.slice(1)) || 0) - (parseInt(b.code.slice(1)) || 0)); };
+// Calvin 2026-12-22: list stays grouped supply, return, exhaust, fresh air, then by number (S2 before S10), then by room
+const cmp = (a, b) => (!a - !b) || String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' });
+export const order = (u) => { const o = { S: 0, R: 1, E: 2, F: 3 }; u.terminals.sort((a, b) => o[a.kind] - o[b.kind] || cmp((a.code || '').trim(), (b.code || '').trim()) || cmp(a.area || '', b.area || '')); return u; };
 export function fillFromReads(P) {
   const { duct, cfm, hrv } = P.reads || {}; const set = (o, k, v) => { if ((o[k] == null || o[k] === '') && v != null && v !== '') o[k] = v; }; const skip = P.skip || [], no = P.noAuto || {};
   if (cfm) { P.rooms = P.rooms && P.rooms.length ? P.rooms : cfm.rooms.map(r => ({ id: r.id, name: r.name, heat: r.heat, cool: r.cool, larger: r.larger })); }
@@ -247,7 +252,7 @@ export function fillFromReads(P) {
   ah.forEach(u => u.terminals.forEach(t => { t.room = t.kind === 'S' ? matchRoom(t.area, P.rooms) : ''; }));
   hrvRooms(P, hrv);
   // checklist taken out again: drop what only it had added
-  P.units.forEach(u => { u.terminals = u.terminals.filter(t => !t.auto || t.src || t.lock || (t.r || []).some(v => n(v) != null)); });
+  P.units.forEach(u => { u.terminals = u.terminals.filter(t => !t.auto || t.src || t.lock || (t.r || []).some(v => n(v) != null)); order(u); });
 }
 export function crossCheck(P) {
   const { duct, cfm, hrv } = P.reads || {}, F = []; const ok = (m) => F.push({ ok: true, m }), bad = (m) => F.push({ ok: false, m }); const ah = P.units.filter(u => u.type === 'ah'), hv = P.units.filter(u => u.type === 'hrv');
@@ -258,10 +263,10 @@ export function crossCheck(P) {
     all.filter(t => t.kind === 'S' && t.dw && !duct.runs.some(d => d.code === t.code)).forEach(t => bad(`${t.code} is on the drawing but not on the duct sizing sheet.`));
     if (!drawn) ok(`${runs.length} terminals taken from the duct sizing sheet. No drawing to check them against.`); else if (good) ok(`${good} of ${runs.length} terminals on the drawing match the duct sizing sheet.`); }
   if (cfm && ah.length === 1) { const S = ah[0].terminals.filter(t => t.kind === 'S'); let good = 0; (P.rooms || []).forEach(r => { const g = S.filter(t => t.room === r.id), s = sum(g, t => t.design); if (!g.length) bad(`${r.name}: no terminal linked to this room.`); else if (Math.abs(s - r.larger) > 1) bad(`${r.name}: terminals add to ${s} CFM, worksheet says ${r.larger}.`); else good++; }); if (good) ok(`${good} of ${P.rooms.length} rooms add up to the CFM worksheet.`); }
-  if (hrv && hv.length === 1) { const u = hv[0], T = u.terminals, drawn = T.some(t => t.dw); [['E', 'exhaust'], ['S', 'supply']].forEach(([k, w]) => { const L = T.filter(t => t.kind === k && t.src && t.dw); if (!L.length) return; const d = sum(L, t => t.dw.design), c = sum(L, t => t.src.design); if (Math.abs(d - c) > 1) bad(`${u.tag} ${w}: ${d} CFM on the drawing, ${c} on the HRV checklist. Using the checklist.`); else ok(`${u.tag} ${w} matches the HRV checklist, ${c} CFM.`); });
+  if (hrv && hv.length === 1) { const u = hv[0], T = u.terminals, drawn = T.some(t => t.dw); [['E', 'exhaust'], ['S', 'supply']].forEach(([k, w]) => { const L = T.filter(t => (k === 'S' ? supSide(u, t) : t.kind === k) && t.src && t.dw); if (!L.length) return; const d = sum(L, t => t.dw.design), c = sum(L, t => t.src.design); if (Math.abs(d - c) > 1) bad(`${u.tag} ${w}: ${d} CFM on the drawing, ${c} on the HRV checklist. Using the checklist.`); else ok(`${u.tag} ${w} matches the HRV checklist, ${c} CFM.`); });
     hrv.exhaust.filter(z => !T.some(t => t.src && t.src.area === z.area && t.kind === 'E')).forEach(z => bad(`${z.area} (${z.cfm} CFM exhaust) is on the HRV checklist but no grille is matched to it.`)); if (drawn) T.filter(t => t.kind === 'E' && !t.src && !locked(t, 'area')).forEach(t => bad(`${t.code} isn't matched to a room on the HRV checklist.`));
     const e = sum(T.filter(t => t.kind === 'E'), t => t.design); if (hrv.required && e && e < hrv.required) bad(`${u.tag}: ${e} CFM exhaust is under the ${hrv.required} CFM required.`); }
-  hv.forEach(u => { const T = u.terminals, s = sum(T.filter(t => t.kind === 'S'), t => t.design), e = sum(T.filter(t => t.kind === 'E'), t => t.design); if (T.filter(t => t.kind === 'S').length > 1 && s && e) { if (Math.abs(s - e) > e * 0.1) bad(`${u.tag}: supply adds to ${s} CFM and exhaust to ${e}. They should be within 10% of each other.`); else ok(`${u.tag}: supply ${s} CFM and exhaust ${e} CFM are balanced on paper.`); } });
+  hv.forEach(u => { const T = u.terminals, s = sum(T.filter(t => supSide(u, t)), t => t.design), e = sum(T.filter(t => t.kind === 'E'), t => t.design); if (T.filter(t => supSide(u, t)).length > 1 && s && e) { if (Math.abs(s - e) > e * 0.1) bad(`${u.tag}: supply adds to ${s} CFM and exhaust to ${e}. They should be within 10% of each other.`); else ok(`${u.tag}: supply ${s} CFM and exhaust ${e} CFM are balanced on paper.`); } });
   return F;
 }
 export function summary(P) {
