@@ -1,3 +1,4 @@
+// v19 2026-12-24 (Calvin): 'Checked against Housecall Pro' line - every hour every lead, estimate and job is compared with its card (board/pipelines_hq.check from Tools/hq_pipeline.py). Folded away; opens to the ones that don't agree, each one a link to Housecall Pro.
 // v18 2026-12-24 (Calvin): HQ's own pipeline feed - window.hqPipeIngest() saves what the hourly check read in Housecall Pro (board/pipe_feed) for Tools/hq_pipeline.py. When board/pipelines says src 'hq' (after the Go High Level switch-over) the buttons act in HQ only. From then on, leads from HQ's own website form show in the first Leads stage.
 // v17 2026-12-20 (Calvin): Online bookings from the website (crm_leads source online-booking, made by the booking-mail watcher) show right away: Home Consultations in Estimates > Pending Estimate, Diagnostic and Maintenance visits in Jobs > Scheduled. Card shows service, visit time, address, price, tagging status, contact and Contacted / Lost.
 // v16 2026-12-20 (Calvin): Online estimator leads (crm_leads source online-estimator, status new/test/contacted) show in Leads > first stage, live from HQ's database (refresh 60 s). Card opens to the estimate, every question and answer, contact, tags and a Housecall Pro profile button once the hourly check has made the customer. Lead status buttons: Contacted / Lost (no Go High Level actions on these cards).
@@ -26,6 +27,8 @@ h2{font-family:var(--display);font-size:26px;margin:0}
 .pk.on{background:color-mix(in srgb,var(--pc) 12%,var(--surface));border-color:var(--pc)}
 .pk .l{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .pk b{font-size:26px;line-height:1.1}.pk .v{font-size:13px;color:var(--muted)}
+.ck{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 0 12px}.ck summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline;padding:10px 2px;font-size:13.5px;color:var(--muted)}.ck summary::-webkit-details-marker{display:none}.ck summary b{color:var(--ink)}.ck .cv{font-size:17px;line-height:1;transition:transform .15s}.ck[open] .cv{transform:rotate(90deg)}.ck .lk{color:var(--warn);font-weight:700}
+.ckb{padding:0 2px 12px 20px}.ckb h4{margin:12px 0 0;font-size:14px}.ckb p{margin:2px 0 6px;font-size:13px;color:var(--muted)}.ckr{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(130px,1fr) 2fr;gap:2px 12px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted);text-decoration:none;overflow-wrap:anywhere}.ckr b{color:var(--ink)}.ckr:hover b{color:var(--accent)}@media(max-width:600px){.ckr{grid-template-columns:1fr}.ckb{padding-left:2px}}
 .tools{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .tools input#q{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;flex:1;min-width:180px}
 .tools label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
@@ -174,6 +177,11 @@ export function mountPipeline(host, db, extra) {
     s0.n = s0.items.length; s0.value = s0.items.reduce((v, y) => v + (y.value || 0), 0); }
   function loadEst() { if (!SB) return; SB.from('crm_leads').select('id,source,status,created_at,meta,message,page_url,contact:crm_contacts(first_name,last_name,phone,email,address,city,hcp_customer_id)').in('source', ['online-estimator', 'online-booking', 'website-form']).in('status', ['new', 'test', 'contacted']).order('created_at', { ascending: false }).limit(100)
     .then(({ data, error }) => { if (error || !Array.isArray(data)) return; const sig = JSON.stringify(data); if (sig === loadEst.sig) return; loadEst.sig = sig; EST = data; draw(); if (openId && !ask) side(); }).catch(() => {}); }
+  // v19: the hourly check (Calvin 2026-12-24: check every estimate, lead and job in Housecall Pro against where it sits in the pipeline)
+  let CHK = null, chkOpen = false; const GRP = [['differs', "Card and Housecall Pro don't match", 'Your card stays where you put it until Housecall Pro changes.'], ['unfinished', 'Paid, but never marked finished in Housecall Pro', 'Tap one, then press Finish on the job.'], ['no card', 'Open in Housecall Pro, no card here', 'Older ones left over. They get a card as soon as they change.']];
+  function checkHtml() { const C = (D && D.check) || CHK; if (!C || !C.read) return ''; const L = C.look || [], r = C.read, when = fmt(C.at, { weekday: undefined }), old = Date.now() - Date.parse(C.at) > 3 * 36e5;
+    return `<details class="ck" ${chkOpen ? 'open' : ''}><summary><span class="cv">›</span><b>Checked against Housecall Pro</b><span class="${old ? 'red' : ''}">${esc(when)}</span><span>${r.leads || 0} leads, ${r.estimates || 0} estimates, ${r.jobs || 0} jobs</span><span class="${L.length ? 'lk' : ''}">${L.length ? L.length + ' to look at' : 'all in place'}</span></summary>
+      <div class="ckb">${C.parked ? `<p>${C.parked} cards are on hold or waitlisted by you. That is fine, Housecall Pro has no such stage.</p>` : ''}${GRP.map(([g, t, h]) => { const X = L.filter(x => x.group === g); return X.length ? `<h4>${t} (${X.length})</h4><p>${h}</p>${X.map(x => `<a class="ckr" href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b><span>${esc(x.what)} #${esc(x.no)}${x.value ? ' · ' + money(x.value) : ''}</span><span>${g === 'differs' ? 'Housecall Pro: ' + esc(x.hcp) + ' · Card: ' + esc(x.card) : g === 'no card' ? esc(x.hcp) : ''}</span></a>`).join('')}` : ''; }).join('') || '<p>Every card matches Housecall Pro.</p>'}</div></details>`; }
   function draw() {
     if (!D || !D.pipelines || !D.pipelines.length) { app.innerHTML = `<div class="empty">${loaded ? 'No pipeline data yet - it fills in on the next hourly check.' : 'Loading pipelines…'}</div>`; return; }
     applyMoves(); injectEst();
@@ -186,6 +194,7 @@ export function mountPipeline(host, db, extra) {
     const stages = [...(nudge ? [nudge] : []), ...p.stages].filter(s => (!hideEmpty || s.n) && (!staleOnly || s.items.some(it => it.stale)));
     app.innerHTML = `<div class="head"><div><h2>Pipeline</h2><div class="sub">${isHQ() ? 'Housecall Pro' : 'Go High Level'} · open opportunities · updated ${esc(at)}</div></div></div>
       <div class="pick">${P.map(x => { const t = tot(x); return `<button class="pk ${key(x) === sel ? 'on' : ''}" data-p="${esc(key(x))}" style="--pc:${COL[key(x)] || 'var(--accent)'}"><span class="l">${esc(x.name)}</span><b>${t.n}</b><span class="v">${t.v ? money(t.v) : 'open'}</span></button>`; }).join('')}</div>
+      ${checkHtml()}
       <div class="tools"><input id="q" placeholder="Find a name in ${esc(p.name)}…" value="${esc(q)}"><button class="fb ${staleOnly ? 'on' : ''}" id="so">Stale only (${nStale})</button><label><input type="checkbox" id="he" ${hideEmpty ? 'checked' : ''}> Hide empty stages</label></div>
       <div class="cols" style="--pc:${pc}">${stages.map(s => { const items = s.items.filter(it => (!f || (it.name + ' ' + it.contact).toLowerCase().includes(f)) && (!staleOnly || it.stale));
         return `<div class="col ${s.nudge ? 'nudge' : ''}"${s.nudge ? '' : ` data-stage="${esc(s.name)}"`}><div class="ch"><div><b>${s.nudge ? '☎ ' : ''}${esc(s.name)}</b>${s.value ? `<small>${money(s.value)}</small>` : ''}${!s.nudge && isClosed(p, s) ? '<small>closed - not counted</small>' : ''}</div><span class="n">${f ? items.length + '/' : ''}${s.n}</span></div><div class="list">${items.length ? items.map(it => { const m = String(it.name || '').match(/^(.*?)\s*-\s*(?:Estimate|Job|Lead)?\s*#?(\d[\w-]*)$/i); const nm = m ? m[1] : (it.name || it.contact); const d = days(it.since);
@@ -317,6 +326,8 @@ export function mountPipeline(host, db, extra) {
   app.addEventListener('click', (e) => { if (e.target.id === 'so') { staleOnly = !staleOnly; draw(); } });
   app.addEventListener('change', (e) => { if (e.target.id === 'he') { hideEmpty = e.target.checked; try { localStorage.setItem('hb-pipe-hide', hideEmpty ? '1' : '0'); } catch (x) {} draw(); } });
   const off = db.doc('board/pipelines').onSnapshot((s) => { loaded = true; D = s.exists ? s.data() : null; draw(); if (openId) side(); }, () => { loaded = true; draw(); });
+  root.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('ck')) chkOpen = e.target.open; }, true);
+  const off5 = db.doc('board/pipelines_hq').onSnapshot((s) => { const d = s.exists ? s.data() : null; CHK = d && d.check || null; draw(); }, () => {});
   loadEst(); const estT = setInterval(loadEst, 60000);
   const off4 = db.doc('board/hcp_msgs').onSnapshot((s) => { HCPM = s.exists ? s.data() : null; if (openId && !ask) side(); }, () => {});
   window.hqHcpPlan = () => { const ids = new Set(); (D ? D.pipelines : []).forEach(p => p.stages.forEach(s => s.items.forEach(x => { if (x.hcpCus) ids.add(x.hcpCus); })));
@@ -340,5 +351,5 @@ export function mountPipeline(host, db, extra) {
     await db.doc('board/pipe_feed').set({ at: String(x.at), est: x.est, jobs: x.jobs, leads: x.leads }); return 'saved: ' + ['est', 'jobs', 'leads'].map(k => k + ' ' + (x[k].ok ? x[k].rows.length : 'failed')).join(', '); };
   const off2 = db.doc('board/hcp_rooms').onSnapshot((s) => { ROOMS = s.exists ? s.data() : null; if (openId) side(); }, () => {});
   const off3 = db.collection('pipeactions').onSnapshot((snap) => { ACTS = snap.docs.map(d => ({ ...d.data(), _id: d.id })); draw(); if (openId && !ask) side(); }, () => {});
-  return () => { clearInterval(estT); [off, off2, off3, off4].forEach(f => { try { f && f(); } catch (e) {} }); delete window.hqHcpPlan; delete window.hqPipeIngest; delete window.hqHcpIngest; root.innerHTML = ''; };
+  return () => { clearInterval(estT); [off, off2, off3, off4, off5].forEach(f => { try { f && f(); } catch (e) {} }); delete window.hqHcpPlan; delete window.hqPipeIngest; delete window.hqHcpIngest; root.innerHTML = ''; };
 }
