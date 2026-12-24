@@ -32,7 +32,7 @@ export function mountSales(host, db, extra) {
   const el = root.getElementById('b'); let dead = false;
   const sub = (src, fn, ...a) => { const d = document.createElement('div'); el.appendChild(d); import(src).then(m => { if (!dead) offs.push(m[fn](d, ...a)); }).catch(e => { d.textContent = "Couldn't load this tab (" + e.message + '). Reload the page.'; }); };
   if (tab === 'pipeline') sub('./pipeline.js?v=20', 'mountPipeline', db, extra);
-  else if (tab === 'workflows') sub('./workflows.js?v=2', 'mountWorkflows', db, extra);
+  else if (tab === 'workflows') sub('./workflows.js?v=3', 'mountWorkflows', db, extra);
   else (tab === 'sales' ? salesTab : marketingTab)(root, el, SB, db, extra);
   // one hover / tap tip for every chart mark
   const tip = root.querySelector('.tip'); const show = (e) => { const h = e.target.closest && e.target.closest('[data-tip]'); if (!h) { tip.style.display = 'none'; return; } tip.innerHTML = h.dataset.tip; tip.style.display = 'block'; const w = tip.offsetWidth, x = Math.min(innerWidth - w - 8, Math.max(8, e.clientX - w / 2)); tip.style.left = x + 'px'; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 14) + 'px'; };
