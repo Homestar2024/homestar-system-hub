@@ -1,3 +1,4 @@
+// v18 2026-12-24 (Calvin): HQ's own pipeline feed - window.hqPipeIngest() saves what the hourly check read in Housecall Pro (board/pipe_feed) for Tools/hq_pipeline.py. When board/pipelines says src 'hq' (after the Go High Level switch-over) the buttons act in HQ only. Leads from HQ's own website form show in the first Leads stage.
 // v17 2026-12-20 (Calvin): Online bookings from the website (crm_leads source online-booking, made by the booking-mail watcher) show right away: Home Consultations in Estimates > Pending Estimate, Diagnostic and Maintenance visits in Jobs > Scheduled. Card shows service, visit time, address, price, tagging status, contact and Contacted / Lost.
 // v16 2026-12-20 (Calvin): Online estimator leads (crm_leads source online-estimator, status new/test/contacted) show in Leads > first stage, live from HQ's database (refresh 60 s). Card opens to the estimate, every question and answer, contact, tags and a Housecall Pro profile button once the hourly check has made the customer. Lead status buttons: Contacted / Lost (no Go High Level actions on these cards).
 // v15 2026-12-15 (Calvin): Lost and Spam leads (and Rejected estimates) no longer count as open - left out of the pipeline tile totals, the nudge lane and the Stale count; their columns say 'closed - not counted'.
@@ -150,6 +151,7 @@ export function mountPipeline(host, db, extra) {
       if (!est) return; est.stages.forEach(s => { const it = s.items.find(y => y.id === a.opp); if (!it) return; s.items = s.items.filter(y => y !== it); s.n = s.items.length; s.value = s.items.reduce((v, y) => v + (y.value || 0), 0);
         if (a.action === 'won' && wnb && !wnb.items.some(y => y.id === 'won-' + a.opp || y.name === it.name)) { wnb.items.unshift({ ...it, id: 'won-' + a.opp, stage: WNB, since: a.at, auto: [], nudge: '', stale: null }); wnb.n = wnb.items.length; wnb.value = wnb.items.reduce((v, y) => v + (y.value || 0), 0); } }); }); }
   // v16: online estimator leads -> Leads pipeline, first stage
+  const isHQ = () => !!D && D.src === 'hq', SYS = () => isHQ() ? 'Homestar HQ' : 'Go High Level';
   const HCPCUS = 'https://pro.housecallpro.com/app/customers/';
   function injectEst() { if (!D || !D.pipelines) return; const lp = D.pipelines.find(p => key(p) === 'leads'); if (!lp || !lp.stages.length) return;
     D.pipelines.forEach(pp => pp.stages.forEach(s => { const k = s.items.length; s.items = s.items.filter(x => !x.est); if (s.items.length !== k) { s.n = s.items.length; s.value = s.items.reduce((v, y) => v + (y.value || 0), 0); } }));
@@ -162,15 +164,18 @@ export function mountPipeline(host, db, extra) {
       to.items.unshift({ id: 'book-' + l.id, leadId: l.id, est: { ...m, booking: true }, name: (l.status === 'test' ? '[TEST] ' : '') + nm + ' - ' + (m.service || 'Online booking'), contact: nm, phone: c.phone || '', email: c.email || '', address: (m.address && m.address.full) || c.address || '', value: Number(String(m.total || '').replace(/[^\d.]/g, '')) || 0,
         since: l.created_at, stage: to.name, tags: m.tags || [], source: 'Online booking', hcp: hc ? HCPCUS + hc : '', hcpCus: hc, number: '', status: l.status, auto: [], msgs: [] }); touched.add(to); });
     touched.forEach(s => { s.n = s.items.length; s.value = s.items.reduce((v, y) => v + (y.value || 0), 0); });
-    EST.filter(l => l.source !== 'online-booking').forEach(l => { const m = l.meta || {}, c = l.contact || {}, e = m.estimate || {}, nm = [c.first_name, c.last_name].filter(Boolean).join(' ') || 'Website visitor';
+    EST.filter(l => l.source === 'website-form').forEach(l => { const m = l.meta || {}, c = l.contact || {}, nm = [c.first_name, c.last_name].filter(Boolean).join(' ') || 'Website visitor', hc = c.hcp_customer_id || '';
+      s0.items.unshift({ id: 'web-' + l.id, leadId: l.id, est: { web: true, message: l.message || '', page: l.page_url || '', track: m.track || {} }, name: (l.status === 'test' ? '[TEST] ' : '') + nm, contact: nm, phone: c.phone || '', email: c.email || '', address: [c.address, c.city].filter(Boolean).join(', '), value: 0,
+        since: l.created_at, stage: s0.name, tags: [], source: 'Website form', hcp: hc ? HCPCUS + hc : '', hcpCus: hc, number: '', status: l.status, auto: [], msgs: [] }); });
+    EST.filter(l => l.source !== 'online-booking' && l.source !== 'website-form').forEach(l => { const m = l.meta || {}, c = l.contact || {}, e = m.estimate || {}, nm = [c.first_name, c.last_name].filter(Boolean).join(' ') || 'Website visitor';
       const hc = c.hcp_customer_id || (m.hcp && m.hcp.id) || '';
       s0.items.unshift({ id: 'est-' + l.id, leadId: l.id, est: m, name: (l.status === 'test' ? '[TEST] ' : '') + nm, contact: nm, phone: c.phone || '', email: c.email || '', address: (m.address && m.address.full) || c.address || '', value: Number(e.around) || 0,
         since: l.created_at, stage: s0.name, tags: m.tags || [], source: 'Online estimator ' + (m.quote || ''), hcp: hc ? HCPCUS + hc : '', hcpCus: hc, number: m.quote || '', status: l.status, auto: [], msgs: [] }); });
     s0.n = s0.items.length; s0.value = s0.items.reduce((v, y) => v + (y.value || 0), 0); }
-  function loadEst() { if (!SB) return; SB.from('crm_leads').select('id,source,status,created_at,meta,contact:crm_contacts(first_name,last_name,phone,email,address,hcp_customer_id)').in('source', ['online-estimator', 'online-booking']).in('status', ['new', 'test', 'contacted']).order('created_at', { ascending: false }).limit(100)
+  function loadEst() { if (!SB) return; SB.from('crm_leads').select('id,source,status,created_at,meta,message,page_url,contact:crm_contacts(first_name,last_name,phone,email,address,city,hcp_customer_id)').in('source', ['online-estimator', 'online-booking', 'website-form']).in('status', ['new', 'test', 'contacted']).order('created_at', { ascending: false }).limit(100)
     .then(({ data, error }) => { if (error || !Array.isArray(data)) return; const sig = JSON.stringify(data); if (sig === loadEst.sig) return; loadEst.sig = sig; EST = data; draw(); if (openId && !ask) side(); }).catch(() => {}); }
   function draw() {
-    if (!D || !D.pipelines || !D.pipelines.length) { app.innerHTML = `<div class="empty">${loaded ? 'No pipeline data yet - it fills in on the next hourly Go High Level sync.' : 'Loading pipelines…'}</div>`; return; }
+    if (!D || !D.pipelines || !D.pipelines.length) { app.innerHTML = `<div class="empty">${loaded ? 'No pipeline data yet - it fills in on the next hourly check.' : 'Loading pipelines…'}</div>`; return; }
     applyMoves(); injectEst();
     const P = D.pipelines; if (!P.some(p => key(p) === sel)) sel = key(P[0]);
     const p = P.find(x => key(x) === sel), pc = COL[sel] || 'var(--accent)';
@@ -179,7 +184,7 @@ export function mountPipeline(host, db, extra) {
     const all = p.stages.filter(s => !isClosed(p, s)).flatMap(s => s.items); const nStale = all.filter(it => it.stale).length;
     const nudge = sel === 'estimates' ? { name: 'Needs a nudge', items: all.filter(it => it.nudge && !unN(it)), nudge: 1 } : null; if (nudge) { nudge.n = nudge.items.length; nudge.value = nudge.items.reduce((a, x) => a + (x.value || 0), 0); }
     const stages = [...(nudge ? [nudge] : []), ...p.stages].filter(s => (!hideEmpty || s.n) && (!staleOnly || s.items.some(it => it.stale)));
-    app.innerHTML = `<div class="head"><div><h2>Pipeline</h2><div class="sub">Go High Level · open opportunities · updated ${esc(at)}</div></div></div>
+    app.innerHTML = `<div class="head"><div><h2>Pipeline</h2><div class="sub">${isHQ() ? 'Housecall Pro' : 'Go High Level'} · open opportunities · updated ${esc(at)}</div></div></div>
       <div class="pick">${P.map(x => { const t = tot(x); return `<button class="pk ${key(x) === sel ? 'on' : ''}" data-p="${esc(key(x))}" style="--pc:${COL[key(x)] || 'var(--accent)'}"><span class="l">${esc(x.name)}</span><b>${t.n}</b><span class="v">${t.v ? money(t.v) : 'open'}</span></button>`; }).join('')}</div>
       <div class="tools"><input id="q" placeholder="Find a name in ${esc(p.name)}…" value="${esc(q)}"><button class="fb ${staleOnly ? 'on' : ''}" id="so">Stale only (${nStale})</button><label><input type="checkbox" id="he" ${hideEmpty ? 'checked' : ''}> Hide empty stages</label></div>
       <div class="cols" style="--pc:${pc}">${stages.map(s => { const items = s.items.filter(it => (!f || (it.name + ' ' + it.contact).toLowerCase().includes(f)) && (!staleOnly || it.stale));
@@ -194,6 +199,8 @@ export function mountPipeline(host, db, extra) {
   const STAGE_WARN = (kind, st) => kind === 'leads' && st === 'New Customer' ? 'This stage also creates the customer in Housecall Pro (Zapier).' : kind === 'estimates' && (st === 'Approved' || st === 'Rejected') ? 'Tip: Mark won / Mark lost also sets the status and stops the follow-ups - moving only changes the stage.' : kind === 'jobs' ? 'Job stages follow Housecall Pro - the next HCP change moves it again.' : kind === 'estimates' && /^(Sent|Follow-up)/.test(st) ? 'Follow-up stages also move forward on their own as the texts go out.' : '';
   // v16: the online estimator part of a lead's panel - estimate, lead status buttons, every question and answer
   function estPanel(it) { const m = it.est || {}, e = m.estimate || {}, A = m.answers || [], R = m.rebates || [];
+    if (m.web) return `<div class="card"><div class="ct">Website form</div>${m.message ? `<div class="note">${esc(m.message)}</div>` : '<div class="none">No message.</div>'}<ul class="sum"><li>Received ${esc(fmt(it.since))}</li>${m.track.gclid || m.track.utm_source ? `<li>Found us: ${esc(m.track.gclid ? 'Google ad' : m.track.utm_source)}</li>` : ''}</ul>
+      <div class="acts"><button data-estst="contacted" ${it.status === 'contacted' ? 'disabled' : ''}>☎ Contacted</button><button class="lost" data-estst="lost">✕ Lost</button></div><div class="sub" id="estmsg"></div></div>`;
     if (m.booking) return `<div class="card"><div class="ct">Booked online - ${m.kind === 'estimate' ? 'estimate' : 'job'} in Housecall Pro</div><ul class="sum"><li><b>${esc(m.service || '')}</b></li><li>${esc(m.when || '')}</li>${it.address ? `<li>${esc(it.address)}</li>` : ''}${m.total ? `<li>Price ${esc(m.total)}</li>` : ''}<li>Job tags + business unit: ${m.tagged ? 'set' : 'Claude sets them on the hourly check'}</li><li>Received ${esc(fmt(m.received || it.since))}</li></ul>
       <div class="acts"><button data-estst="contacted" ${it.status === 'contacted' ? 'disabled' : ''}>☎ Contacted</button><button class="lost" data-estst="lost">✕ Lost</button></div><div class="sub" id="estmsg"></div></div>`;
     const qa = (x) => /\?$/.test(x.q) ? x.q + ' ' + x.a : x.q + ': ' + x.a;
@@ -225,11 +232,11 @@ export function mountPipeline(host, db, extra) {
     const myNotes = ACTS.filter(a => a.opp === it.id && a.action === 'note').sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const last = allMsgs[0];
     const msgBody = (it.conv ? `<a class="sm2" href="${esc(it.conv)}" target="_blank" rel="noopener">Full Go High Level conversation ›</a>` : '') + (allMsgs.length ? allMsgs.map(x => { const hcpMsg = x.sys === 'hcp'; const href = hcpMsg ? inbox : (it.conv || it.ghl || ''); return `<a class="msg ${x.dir === 'inbound' ? 'in' : 'out'}" href="${esc(href)}" target="_blank" rel="noopener"><div class="mh"><span>${x.dir === 'inbound' ? '← From them' : '→ ' + (x.sys === 'hcp' && x.who ? esc(x.who.split(' ')[0]) : 'Sent')}${x.src === 'workflow' ? '<span class="au">AUTO</span>' : ''}</span><span class="go ${hcpMsg ? 'h' : 'g'}">${hcpMsg ? 'HCP' : 'GHL'} ›</span></div><div class="mt">${esc(x.text)}</div><em>${esc(x.type)} · ${esc(fmt(x.at))}</em></a>`; }).join('') : `<div class="none">No texts or emails in Go High Level or the Housecall Pro inbox. <a href="${esc(inbox)}" target="_blank" rel="noopener">Open the HCP inbox ›</a></div>`);
-    const noteBody = myNotes.map(a => `<div class="myn">${esc(a.note)}<em>${esc(fmt(a.at))}${a.remindOn ? ' · reminder ' + esc(a.remindOn) : ''}${a.status === 'done' ? ' · in Go High Level' : ''}</em></div>`).join('') + `<div class="nf"><textarea id="nte" placeholder="e.g. She messaged - getting back to me after the holidays">${esc(draftNote.text)}</textarea>
+    const noteBody = myNotes.map(a => `<div class="myn">${esc(a.note)}<em>${esc(fmt(a.at))}${a.remindOn ? ' · reminder ' + esc(a.remindOn) : ''}${a.status === 'done' ? ' · in ' + SYS() : ''}</em></div>`).join('') + `<div class="nf"><textarea id="nte" placeholder="e.g. She messaged - getting back to me after the holidays">${esc(draftNote.text)}</textarea>
         <div class="rr"><span>Remind me</span><button class="q" data-rq="1">Tomorrow</button><button class="q" data-rq="3">3 days</button><button class="q" data-rq="7">1 week</button><button class="q" data-rq="14">2 weeks</button><input type="date" id="nrd" value="${esc(draftNote.remind)}"></div><div class="rr"><span class="sub" id="nmsg"></span><button class="sv" data-savenote>Save note</button></div></div>`;
     const el = document.createElement('div'); el.innerHTML = `<div class="scrim" data-close></div><aside class="side" role="dialog" aria-label="${esc(nm)}"><button class="x" data-close aria-label="Close">✕</button>
       <div class="hd2"><h3>${esc(nm)}</h3><div class="meta">${it.number ? `<span class="chip">${esc(it.number)}</span>` : ''}<span class="chip stg">${esc(it.stage)}</span>${it.value ? `<span class="chip val">${money(it.value)}</span>` : ''}${it.rebate ? '<span class="rb">REBATE</span>' : ''}${it.stale ? '<span class="sb">STALE</span>' : ''}${d != null ? `<span class="age2">${d ? d + ' days in stage' : 'moved today'}</span>` : ''}</div></div>
-      ${banners}${okBox}
+      ${isHQ() ? (banners + okBox).replace(/Go High Level/g, 'Homestar HQ') : banners + okBox}
       <div class="tiles">${tiles}</div>
       ${upNext}
       ${actRow}
@@ -239,7 +246,7 @@ export function mountPipeline(host, db, extra) {
       ${it.est ? '' : sec('notes', '📝', 'My notes', myNotes.length ? myNotes.length + ' · add a note or reminder' : 'add a note or reminder', noteBody)}
       ${it.est ? '' : sec('auto', '⚙️', 'Automations', autos.length ? (nActive ? nActive + ' active' : stp ? 'stopped' : 'done') + (nx ? ' · next ' + esc(fmt(nx.n.when, { weekday: undefined, hour: undefined, minute: undefined })) : '') : 'none', wf || '<div class="none">Not in any follow-up automation right now.</div>')}
       ${(it.forms || []).length ? sec('form', '🌐', 'Website form', it.forms.length + '', it.forms.map(f => `<div class="note">${esc(fmt(f.at))}\n${esc(f.answers.join('\n'))}</div>`).join('')) : ''}
-      ${it.est ? '' : sec('ghln', '🗒️', 'Go High Level notes', (it.notes || []).length + '', (it.notes || []).length ? it.notes.map(n => `<div class="note">${esc(fmt(n.at))}\n${esc(n.body)}</div>`).join('') : '<div class="none">No notes.</div>')}
+      ${it.est ? '' : sec('ghln', '🗒️', isHQ() ? 'Notes' : 'Go High Level notes', (it.notes || []).length + '', (it.notes || []).length ? it.notes.map(n => `<div class="note">${esc(fmt(n.at))}\n${esc(n.body)}</div>`).join('') : '<div class="none">No notes.</div>')}
       ${sec('tags', '🏷️', 'Tags', (it.tags || []).length + '', `<div class="tgs">${(it.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('') || '<span class="none">none</span>'}</div>`)}
       </aside>`;
     const sc = root.querySelector('.side'); const top = sc ? sc.scrollTop : 0;
@@ -247,8 +254,9 @@ export function mountPipeline(host, db, extra) {
     const ns = root.querySelector('.side'); if (ns && top) ns.scrollTop = top;
   }
   const findIt = (id) => { let it = null; (D ? D.pipelines : []).forEach(p => p.stages.forEach(s => s.items.forEach(x => { if (x.id === id) it = x; }))); return it; };
-  function queue(rec) { ACTS.push({ ...rec, _id: 'tmp' }); side(); draw();
-    return db.collection('pipeactions').add(rec).then(({ id }) => { const t = ACTS.find(x => x._id === 'tmp' && x.at === rec.at && x.opp === rec.opp); if (t) t._id = id; if (!SB) return id; return SB.functions.invoke('ghl-action', { body: { id } }).then(({ error }) => { if (error) { const a = ACTS.find(x => x._id === id); if (a) a.slow = true; side(); } return id; }); }).catch((err) => { ACTS = ACTS.filter(a => a._id !== 'tmp'); alert("Couldn't queue it: " + err.message); side(); draw(); }); }
+  function queue(rec) { if (isHQ()) rec = { ...rec, status: 'done', doneAt: rec.at };   // v18: no Go High Level to wait for - hq_pipeline.py files it on the hourly run
+    ACTS.push({ ...rec, _id: 'tmp' }); side(); draw();
+    return db.collection('pipeactions').add(rec).then(({ id }) => { const t = ACTS.find(x => x._id === 'tmp' && x.at === rec.at && x.opp === rec.opp); if (t) t._id = id; if (!SB || isHQ()) return id; return SB.functions.invoke('ghl-action', { body: { id } }).then(({ error }) => { if (error) { const a = ACTS.find(x => x._id === id); if (a) a.slow = true; side(); } return id; }); }).catch((err) => { ACTS = ACTS.filter(a => a._id !== 'tmp'); alert("Couldn't queue it: " + err.message); side(); draw(); }); }
   function toast(msg, undo) { root.querySelectorAll('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-undo>Undo</button>' : ''}`; root.appendChild(t);
     if (undo) t.querySelector('[data-undo]').addEventListener('click', () => { t.remove(); undo(); }); setTimeout(() => t.remove(), 7000); }
   // v14 (Calvin 2026-12-13): drag a card onto another stage (desktop mouse). Grabbing a card drags the card; grabbing empty column space still slides the board.
@@ -281,12 +289,12 @@ export function mountPipeline(host, db, extra) {
     const rq = e.target.closest('[data-rq]'); if (rq) { const t = root.getElementById('nte'); draftNote = { text: t ? t.value : '', remind: addDays(+rq.dataset.rq) }; const d = root.getElementById('nrd'); if (d) d.value = draftNote.remind; return; }
     const sn = e.target.closest('[data-savenote]'); if (sn) { const it = findIt(openId); const t = root.getElementById('nte'), d = root.getElementById('nrd'), msg = root.getElementById('nmsg'); const text = t ? t.value.trim() : '', remindOn = d ? d.value : '';
       if (!text) { if (msg) msg.textContent = 'Type a note first.'; return; } sn.disabled = true; const at = new Date().toISOString(); const nm = String(it.name || '').replace(/\s*-\s*(Estimate|Job|Lead)?\s*#?\d[\w-]*$/i, '') || it.contact;
-      const rec = { opp: it.id, contact: it.contactId || '', name: it.name, action: 'note', note: text, remindOn, at, by: BY, status: 'pending' };
+      const rec = { opp: it.id, contact: it.contactId || '', name: it.name, action: 'note', note: text, remindOn, at, by: BY, status: isHQ() ? 'done' : 'pending' };
       (async () => { try { const { id } = await db.collection('pipeactions').add(rec);
         if (remindOn) { const cid = 'pipe-' + it.id, cur = await CD.doc('cards/' + cid).get(); const m = { at, from: 'calvin', text: text + ' (reminder ' + remindOn + ')' };
           if (cur.exists) { const c = cur.data(); await CD.doc('cards/' + cid).update({ remindOn, column: 'waiting', nextStep: 'Reconnect with ' + nm.split(' ')[0], summary: text, updated: at, msgs: [...(c.msgs || []), m].slice(-30) }); }
           else await CD.doc('cards/' + cid).set({ title: 'Follow up: ' + nm, job: it.name, customer: nm, summary: text, detail: 'From your note on the Pipeline (' + it.stage + ').', nextStep: 'Reconnect with ' + nm.split(' ')[0], remindOn, column: 'waiting', source: 'pipeline', link: '#/pipeline', priority: 'normal', needsClaude: false, created: at, updated: at, msgs: [m] }); }
-        if (SB) SB.functions.invoke('ghl-action', { body: { id } }).catch(() => {});
+        if (SB && !isHQ()) SB.functions.invoke('ghl-action', { body: { id } }).catch(() => {});
         draftNote = { text: '', remind: '' }; side(); const m2 = root.getElementById('nmsg'); if (m2) m2.textContent = remindOn ? 'Saved. Reminder on your board for ' + remindOn + '.' : 'Saved.';
       } catch (err) { sn.disabled = false; if (msg) msg.textContent = "Couldn't save: " + err.message; } })(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { ask = { id: openId, action: 'move', stage: mv.dataset.move }; side(); const s2 = root.querySelector('.side'); if (s2) s2.scrollTop = 0; return; }
@@ -327,7 +335,10 @@ export function mountPipeline(host, db, extra) {
           const nd = ptDate(it.start), nt = it.anytime ? 'Anytime' : ptTime(it.start) + '-' + ptTime(it.end || it.start); if (v.date === nd && v.time === nt) return v; ch = true; return { ...v, date: nd, time: nt, hcpSync: new Date().toISOString(), prevWhen: (v.date || '') + ' ' + (v.time || '') }; });
         if (ch) { await db.doc('customers/' + c).update({ visits }); vs++; } } }
     return `ingested texts for ${n} customers, ${r} new room links, schedule ${sc} items, ${vs} customer visit times updated`; };
+  window.hqPipeIngest = async () => { if (!String(window.name).startsWith('HQPIPE:')) return 'nothing to ingest'; let x; try { x = JSON.parse(window.name.slice(7)); } catch (e) { window.name = ''; return 'bad data'; } window.name = '';
+    if (!x || !x.at || !['est', 'jobs', 'leads'].every(k => x[k] && (x[k].ok === false || Array.isArray(x[k].rows)))) return 'bad data';
+    await db.doc('board/pipe_feed').set({ at: String(x.at), est: x.est, jobs: x.jobs, leads: x.leads }); return 'saved: ' + ['est', 'jobs', 'leads'].map(k => k + ' ' + (x[k].ok ? x[k].rows.length : 'failed')).join(', '); };
   const off2 = db.doc('board/hcp_rooms').onSnapshot((s) => { ROOMS = s.exists ? s.data() : null; if (openId) side(); }, () => {});
   const off3 = db.collection('pipeactions').onSnapshot((snap) => { ACTS = snap.docs.map(d => ({ ...d.data(), _id: d.id })); draw(); if (openId && !ask) side(); }, () => {});
-  return () => { clearInterval(estT); [off, off2, off3, off4].forEach(f => { try { f && f(); } catch (e) {} }); delete window.hqHcpPlan; delete window.hqHcpIngest; root.innerHTML = ''; };
+  return () => { clearInterval(estT); [off, off2, off3, off4].forEach(f => { try { f && f(); } catch (e) {} }); delete window.hqHcpPlan; delete window.hqPipeIngest; delete window.hqHcpIngest; root.innerHTML = ''; };
 }
