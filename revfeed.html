@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Homestar HQ - reviews hand-over</title></head>
+<body style="font:16px system-ui;padding:24px"><p id="m">Working...</p>
+<script>
+// Homestar HQ (2026-12-25): the Google owner-reviews read (Tools/google_owner_reviews.js) arrives after the # of this address, straight from the Google tab.
+// It is kept in this browser only (never sent anywhere from here), the address is cleaned at once, and the HQ Pipeline page saves it: window.hqReviewsIngest().
+(function () { var m = document.getElementById('m'); try { var h = location.hash.slice(1); history.replaceState(null, '', location.pathname);
+  if (!h) { m.textContent = 'Nothing to save.'; return; } var d = decodeURIComponent(h);
+  if (d.indexOf('HQREV:') !== 0 || d.length > 600000) { m.textContent = 'Nothing to save.'; return; } JSON.parse(d.slice(6));
+  localStorage.setItem('hq_revfeed', d); localStorage.setItem('hq_revfeed_at', String(Date.now())); m.textContent = 'Saved for HQ. Next: the Sales > Pipeline page.';
+} catch (e) { m.textContent = 'Could not save.'; } })();
+</script></body></html>

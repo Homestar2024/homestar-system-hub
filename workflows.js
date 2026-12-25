@@ -3,7 +3,7 @@
 // who is in which stage with a Housecall Pro button, and a builder to change or create any workflow. Rules live in wf_core.js.
 // Saving here never sends anything: sending is a separate server switch (wf_config.sending), which this page can only read.
 import { esc, CSS, toast, darkWatch, safeUrl } from './sales_ui.js?v=2';
-import * as W from './wf_core.js?v=3';
+import * as W from './wf_core.js?v=4';
 const AREAS = ['Leads', 'Estimates', 'Jobs', 'Reviews', 'Check-ins', 'Maintenance', 'Other'];
 const MORE = `
 .grp{border-top:1px solid var(--line)}.grp.last{border-bottom:1px solid var(--line)}

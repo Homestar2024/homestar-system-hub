@@ -31,8 +31,8 @@ export function mountSales(host, db, extra) {
   root.innerHTML = `<style>${CSS}${MORE}</style>${tabs.length > 1 ? `<nav class="tabs" aria-label="Sales">${tabs.map(([k, l]) => `<a href="#/sales/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>` : ''}<div id="b"></div><div class="tip"></div>`;
   const el = root.getElementById('b'); let dead = false;
   const sub = (src, fn, ...a) => { const d = document.createElement('div'); el.appendChild(d); import(src).then(m => { if (!dead) offs.push(m[fn](d, ...a)); }).catch(e => { d.textContent = "Couldn't load this tab (" + e.message + '). Reload the page.'; }); };
-  if (tab === 'pipeline') sub('./pipeline.js?v=22', 'mountPipeline', db, extra);
-  else if (tab === 'workflows') sub('./workflows.js?v=5', 'mountWorkflows', db, extra);
+  if (tab === 'pipeline') sub('./pipeline.js?v=23', 'mountPipeline', db, extra);
+  else if (tab === 'workflows') sub('./workflows.js?v=6', 'mountWorkflows', db, extra);
   else (tab === 'sales' ? salesTab : marketingTab)(root, el, SB, db, extra);
   // one hover / tap tip for every chart mark
   const tip = root.querySelector('.tip'); const show = (e) => { const h = e.target.closest && e.target.closest('[data-tip]'); if (!h) { tip.style.display = 'none'; return; } tip.innerHTML = esc(h.dataset.tip).replace(/&lt;(\/?b|br)&gt;/g, '<$1>');   /* only bold and line breaks: a name with HTML in it shows as text */ tip.style.display = 'block'; const w = tip.offsetWidth, x = Math.min(innerWidth - w - 8, Math.max(8, e.clientX - w / 2)); tip.style.left = x + 'px'; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 14) + 'px'; };

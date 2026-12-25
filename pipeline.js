@@ -354,7 +354,18 @@ export function mountPipeline(host, db, extra) {
   window.hqPipeIngest = async () => { if (!String(window.name).startsWith('HQPIPE:')) return 'nothing to ingest'; let x; try { x = JSON.parse(window.name.slice(7)); } catch (e) { window.name = ''; return 'bad data'; } window.name = '';
     if (!x || !x.at || !['est', 'jobs', 'leads'].every(k => x[k] && (x[k].ok === false || Array.isArray(x[k].rows)))) return 'bad data';
     await db.doc('board/pipe_feed').set({ at: String(x.at), est: x.est, jobs: x.jobs, leads: x.leads }); return 'saved: ' + ['est', 'jobs', 'leads'].map(k => k + ' ' + (x[k].ok ? x[k].rows.length : 'failed')).join(', '); };
+  // v23 2026-12-25: the Google owner-reviews read (Tools/google_owner_reviews.js) arrives through revfeed.html (kept in this browser for a few minutes) and is saved as board/review_feed for Tools/hq_reviews.py. Only plain, size-checked fields are kept.
+  window.hqReviewsIngest = async () => { let raw = '', at = 0; try { raw = localStorage.getItem('hq_revfeed') || ''; at = Number(localStorage.getItem('hq_revfeed_at') || 0); localStorage.removeItem('hq_revfeed'); localStorage.removeItem('hq_revfeed_at'); } catch (e) {}   // left there by revfeed.html, minutes ago at most
+    if (!raw.startsWith('HQREV:') || !(Date.now() - at < 15 * 60000)) return 'nothing to ingest'; let x; try { x = JSON.parse(raw.slice(6)); } catch (e) { return 'bad data'; }
+    const str = (v, n) => typeof v === 'string' && v.length <= n;
+    if (!x || typeof x !== 'object' || !str(x.at, 40) || isNaN(Date.parse(x.at))) return 'bad data';
+    if (x.error) { await db.doc('board/review_feed').set({ at: x.at, error: (typeof x.error === 'string' ? x.error : 'the read failed').slice(0, 200) }); return 'saved the error: ' + String(x.error).slice(0, 80); }
+    if (!Array.isArray(x.rows) || !x.rows.length || x.rows.length > 200 || !x.rows.every(r => str(r, 300)) || !Array.isArray(x.todo) || x.todo.length > 200) return 'bad data';
+    const todo = []; for (const t of x.todo) { if (!t || !str(t.id, 20) || !str(t.name, 200) || !Array.isArray(t.text) || t.text.length > 40 || !t.text.every(q => str(q, 900))) return 'bad data';
+      todo.push({ id: t.id, name: t.name, stars: [1, 2, 3, 4, 5].includes(t.stars) ? t.stars : null, when: str(t.when, 60) ? t.when : '', rating_only: t.rating_only === true, text: t.text }); }
+    await db.doc('board/review_feed').set({ v: 2, at: x.at, account: str(x.account, 200) ? x.account : '', n: x.rows.length, business_ok: x.business_ok === true, unreadable: Number(x.unreadable) || 0, rows: x.rows, todo });
+    return 'saved: ' + x.rows.length + ' reviews, ' + todo.length + ' waiting for a reply'; };
   const off2 = db.doc('board/hcp_rooms').onSnapshot((s) => { ROOMS = s.exists ? s.data() : null; if (openId) side(); }, () => {});
   const off3 = db.collection('pipeactions').onSnapshot((snap) => { ACTS = snap.docs.map(d => ({ ...d.data(), _id: d.id })); draw(); if (openId && !ask) side(); }, () => {});
-  return () => { clearInterval(estT); [off, off2, off3, off4, off5].forEach(f => { try { f && f(); } catch (e) {} }); delete window.hqHcpPlan; delete window.hqPipeIngest; delete window.hqHcpIngest; root.innerHTML = ''; };
+  return () => { clearInterval(estT); [off, off2, off3, off4, off5].forEach(f => { try { f && f(); } catch (e) {} }); delete window.hqHcpPlan; delete window.hqPipeIngest; delete window.hqHcpIngest; delete window.hqReviewsIngest; root.innerHTML = ''; };
 }

@@ -99,7 +99,8 @@ export function problems(d, name) { const p = []; const ids = new Set(); walk(d.
     if ((s.type === 'tag_add' || s.type === 'tag_remove') && !s.tag) p.push('A tag step has no tag.'); if (s.type === 'stage' && !s.stage) p.push('A move step has no stage.'); if (s.type === 'goto' && !ids.has(s.to)) p.push('A jump step points nowhere.');
     if (s.type === 'stop' && !(s.flows || []).length) p.push('A stop step has no workflow picked.'); if (s.type === 'start' && !s.flow) p.push('A start step has no workflow picked.'); if (s.type === 'webhook' && !/^https:\/\//.test(s.url || '')) p.push('A web address step needs an https address.');
     (s.files || []).forEach(f => { if (!/^https?:\/\//.test(f.url || '')) p.push(`"${n}" has an attachment with a bad link.`); });
-    String((s.subject || '') + ' ' + (s.body || '')).replace(/\{([a-z_]+)\}/g, (_, k) => { if (!known.has(k)) p.push(`"${n}" uses {${k}}, which doesn't exist.`); return ''; }); });
+    const left = String((s.subject || '') + ' ' + (s.body || '')).replace(/\{([a-z_]+)\}/g, (_, k) => { if (!known.has(k)) p.push(`"${n}" uses {${k}}, which doesn't exist.`); return ''; });
+    if (/[{}\[\]]/.test(left.replace(/\[[^\[\]]*\]\([^()]*\)/g, '')) && ['text', 'email'].includes(s.type)) p.push(`"${n}" has a { } or [ ] left over - a fill-in is mistyped (they are lower case with underscores, like {first_name}).`); });
   return [...new Set(p)]; }
 
 // ---------- clock: B.C. is UTC-7 all year ----------
@@ -114,7 +115,7 @@ export function nextOpen(ms, w) { if (inWindow(ms, w) || !(w.days || []).length 
   for (let i = 0; i < 15; i++) { const day = start + i * 864e5, open = day + hm(w.from) * 6e4; if ((w.days).includes(loc(day + 36e5).getUTCDay()) && open >= ms && !(w.holidays !== false && holiday(open))) return open; } return ms; }
 
 // ---------- running ----------
-export function fill(t, p) { return String(t || '').replace(/\{([a-z_]+)\}/g, (m, k) => { const v = p[k]; return v == null ? '' : String(v); }).replace(/ +([,.!?])/g, '$1').replace(/Hi,/g, 'Hi there,'); }
+export function fill(t, p) { return String(t || '').replace(/\{([a-z_]+)\}/g, (m, k) => { const v = p[k]; return v == null ? (MERGE.some(x => x[0] === k) ? '' : m) : String(v); })   /* a fill-in HQ does not know ({firstname}) stays as typed, so the message is held instead of going out as 'Hi ,' */.replace(/ +([,.!?])/g, '$1').replace(/Hi,/g, 'Hi there,'); }
 export function test(c, p, now) { let v = p[c.f]; const want = String(c.v ?? '').trim().toLowerCase();
   if (c.f === 'open_now') v = inWindow(now, { ...DEFAULTS.window, on: true }) ? 'yes' : 'no'; else if (c.f === 'has_email') v = p.email ? 'yes' : 'no'; else if (c.f === 'has_mobile') v = p.phone ? 'yes' : 'no'; else if (c.f === 'weekday') v = FIELDS.find(f => f[0] === 'weekday')[3][(loc(now).getUTCDay() + 6) % 7]; else if (c.f === 'month') v = FIELDS.find(f => f[0] === 'month')[3][loc(now).getUTCMonth()];
   if (YESNO.includes(c.f)) return (v === true || v === 'yes' ? 'yes' : 'no') === (want || 'yes');
