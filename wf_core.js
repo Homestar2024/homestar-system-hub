@@ -104,9 +104,14 @@ export function problems(d, name) { const p = []; const ids = new Set(); walk(d.
 
 // ---------- clock: B.C. is UTC-7 all year ----------
 const OFF = -7 * 36e5; const loc = (ms) => new Date(ms + OFF); const hm = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
-export function inWindow(ms, w) { if (!w || !w.on) return true; const d = loc(ms), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return (w.days || []).includes(d.getUTCDay()) && m >= hm(w.from) && m < hm(w.to); }
+// days Homestar is closed: B.C. statutory holidays + Boxing Day. Nothing goes to a customer on them unless a workflow turns this off (window.holidays = false).
+const nth = (y, mo, wd, n) => { const f = new Date(Date.UTC(y, mo, 1)).getUTCDay(); return 1 + (wd - f + 7) % 7 + (n - 1) * 7; };
+function easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, e = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - d - c % 4) % 7, f = d + e - 7 * Math.floor((a + 11 * d + 22 * e) / 451) + 114; return Date.UTC(y, Math.floor(f / 31) - 1, f % 31 + 1); }
+export function holiday(ms) { const d = loc(ms), y = d.getUTCFullYear(), k = d.getUTCMonth() * 100 + d.getUTCDate(); const L = { 1: "New Year's Day", [100 + nth(y, 1, 1, 3)]: 'Family Day', [400 + 24 - (new Date(Date.UTC(y, 4, 24)).getUTCDay() + 6) % 7]: 'Victoria Day', 601: 'Canada Day', [700 + nth(y, 7, 1, 1)]: 'B.C. Day', [800 + nth(y, 8, 1, 1)]: 'Labour Day', 830: 'Truth and Reconciliation', [900 + nth(y, 9, 1, 2)]: 'Thanksgiving', 1011: 'Remembrance Day', 1125: 'Christmas Day', 1126: 'Boxing Day' };
+  const g = new Date(easter(y) - 2 * 864e5); L[g.getUTCMonth() * 100 + g.getUTCDate()] = 'Good Friday'; return L[k] || ''; }
+export function inWindow(ms, w) { if (!w || !w.on) return true; if (w.holidays !== false && holiday(ms)) return false; const d = loc(ms), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return (w.days || []).includes(d.getUTCDay()) && m >= hm(w.from) && m < hm(w.to); }
 export function nextOpen(ms, w) { if (inWindow(ms, w) || !(w.days || []).length || hm(w.to) <= hm(w.from)) return ms; const d = loc(ms), start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - OFF;
-  for (let i = 0; i < 8; i++) { const day = start + i * 864e5, open = day + hm(w.from) * 6e4; if ((w.days).includes(loc(day + 36e5).getUTCDay()) && open >= ms) return open; } return ms; }
+  for (let i = 0; i < 15; i++) { const day = start + i * 864e5, open = day + hm(w.from) * 6e4; if ((w.days).includes(loc(day + 36e5).getUTCDay()) && open >= ms && !(w.holidays !== false && holiday(open))) return open; } return ms; }
 
 // ---------- running ----------
 export function fill(t, p) { return String(t || '').replace(/\{([a-z_]+)\}/g, (m, k) => { const v = p[k]; return v == null ? '' : String(v); }).replace(/ +([,.!?])/g, '$1').replace(/Hi,/g, 'Hi there,'); }
