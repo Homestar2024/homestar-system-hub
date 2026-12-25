@@ -31,7 +31,7 @@ export function mountSales(host, db, extra) {
   root.innerHTML = `<style>${CSS}${MORE}</style>${tabs.length > 1 ? `<nav class="tabs" aria-label="Sales">${tabs.map(([k, l]) => `<a href="#/sales/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>` : ''}<div id="b"></div><div class="tip"></div>`;
   const el = root.getElementById('b'); let dead = false;
   const sub = (src, fn, ...a) => { const d = document.createElement('div'); el.appendChild(d); import(src).then(m => { if (!dead) offs.push(m[fn](d, ...a)); }).catch(e => { d.textContent = "Couldn't load this tab (" + e.message + '). Reload the page.'; }); };
-  if (tab === 'pipeline') sub('./pipeline.js?v=21', 'mountPipeline', db, extra);
+  if (tab === 'pipeline') sub('./pipeline.js?v=22', 'mountPipeline', db, extra);
   else if (tab === 'workflows') sub('./workflows.js?v=4', 'mountWorkflows', db, extra);
   else (tab === 'sales' ? salesTab : marketingTab)(root, el, SB, db, extra);
   // one hover / tap tip for every chart mark
