@@ -1,6 +1,11 @@
-// Homestar HQ - marketing maths (v1 2026-12-27, Calvin). No screen code here, so it can be tested on its own.
+// Homestar HQ - marketing maths (v3 2026-12-27, Calvin: "cost per lead, we want it to be accurate"). No screen code here, so it can be tested on its own.
 // Leads, estimates, jobs and their lead source: Housecall Pro, read every hour into board/pipe_feed. Sold dollars and marketing spend: board/mk_sources, written when a month is closed.
 // SOLD follows the final rule (2026-12-24): job total before GST, dated when the job was created, CleanBC rebate added back, claim jobs left out.
+// LEAD = one new person or household, counted once, in the month their customer profile was made in Housecall Pro. The Leads list there holds only about half of them, because most were entered straight as customers.
+//   Left out: a profile that shares an address, email or phone with an older one (dup), nameless phone-number profiles, and the ids in mk_sources.not_leads (suppliers, partners, spam, tests). mk_sources.not_dup = ids that only look like a repeat (a homeowner whose address a builder was filed under).
+//   A lead whose profile was deleted later still counts, from the Leads list.
+// NEW CUSTOMER = first job above $0 in the period, and not moved in from the old system (profiles from before OLD_BEFORE) or a not_leads id.
+export const LEADS_FROM = '2026-06', OLD_BEFORE = '2025-09-01';
 export const STREAMS = [
   ['web', 'Website and SEO', ['website', 'lead form', 'contact form', 'online search', 'online estimator', 'seo']],
   ['google', 'Google profile and ads', ['google', 'google local services', 'google business profile', 'google ads']],
@@ -18,7 +23,7 @@ export const streamOf = (s) => { const k = clean(s).toLowerCase(); if (!k || k =
 export const monOf = (t) => new Date(Date.parse(t) - 7 * 36e5).toISOString().slice(0, 7);   // B.C. = UTC-7 all year
 const base = (n) => String(n || '').split('-')[0];
 export function prepare(feed, doc) {
-  const ok = (k) => (feed && feed[k] && feed[k].ok !== false && Array.isArray(feed[k].rows)) ? feed[k].rows : null, J = ok('jobs'), E = ok('est'), L = ok('leads'), claim = new Set((doc && doc.claim_customers) || []), real = (J || []).filter(j => !claim.has(j.customer_id));
+  const ok = (k) => (feed && feed[k] && feed[k].ok !== false && Array.isArray(feed[k].rows)) ? feed[k].rows : null, own = new Set((doc && doc.not_dup) || []), J = ok('jobs'), E = ok('est'), L = ok('leads'), U = (ok('cust') || []).map(c => own.has(c.id) ? { ...c, dup: '' } : c), skip = new Set((doc && doc.not_leads) || []), claim = new Set((doc && doc.claim_customers) || []), real = (J || []).filter(j => !claim.has(j.customer_id));
   const byNo = new Map(real.map(j => [String(j.job_no), j]));
   // everything else the same customer is filed under, to suggest a source where a job has none
   const hint = new Map(), add = (c, s) => { s = clean(s); if (!c || !s) return; if (!hint.has(c)) hint.set(c, new Set()); hint.get(c).add(s); };
@@ -30,7 +35,11 @@ export function prepare(feed, doc) {
   const live = [...first.entries()].map(([b, j]) => ({ b, j, m: monOf(j.created_at) })).filter(x => x.m > through).map(x => mk({ no: x.b, m: x.m, sold: null, src: '' }, x.j));
   // new customer = the month of their first job above $0 in Housecall Pro
   const cust = new Map(); real.filter(j => j.total > 0).forEach(j => { const p = cust.get(j.customer_id); if (!p || j.created_at < p.created_at) cust.set(j.customer_id, j); });
-  return { ready: !!(J && E && L), at: feed && feed.at, through, jobs: closed.concat(live), leads: (L || []).map(l => ({ m: monOf(l.created_at), src: clean(l.source) })), est: (E || []).map(e => ({ m: monOf(e.created_at), src: clean(e.src) })), fresh: [...cust.values()].map(j => ({ m: monOf(j.created_at), src: clean(j.src) })), spend: ((doc && doc.spend) || []).map(s => ({ ...s, amt: +s.amt })) };
+  const by = new Map(U.map(c => [c.id, c])), srcOf = (id, s) => clean(s) || (hint.has(id) ? [...hint.get(id)][0] : ''), key = (s) => clean(s).toLowerCase().replace(/[^a-z0-9]/g, ''), names = new Set(U.map(c => key(c.name)));
+  const people = U.filter(c => !c.dup && !skip.has(c.id) && /\p{L}/u.test(c.name || '') && monOf(c.created_at) >= LEADS_FROM).map(c => ({ id: c.id, name: c.name, m: monOf(c.created_at), src: srcOf(c.id, c.src) }));
+  const lost = (L || []).filter(l => !l.customer_id && !l.same && l.display && !skip.has(l.lead) && !names.has(key(l.display)) && monOf(l.created_at) >= LEADS_FROM).map(l => ({ id: l.lead, name: l.display, m: monOf(l.created_at), src: clean(l.source) }));
+  const old = (id) => { const c = by.get(id); return !!c && (c.created_at < OLD_BEFORE || (!!c.dup && (by.get(c.dup) || {}).created_at < OLD_BEFORE)); };
+  return { ready: !!(J && E && L && U.length), at: feed && feed.at, through, jobs: closed.concat(live), leads: people.concat(lost), est: (E || []).map(e => ({ m: monOf(e.created_at), src: clean(e.src) })), fresh: [...cust.values()].filter(j => !old(j.customer_id) && !skip.has(j.customer_id)).map(j => ({ id: j.customer_id, m: monOf(j.created_at), src: clean(j.src) })), spend: ((doc && doc.spend) || []).map(s => ({ ...s, amt: +s.amt })) };
 }
 // months = ['2026-06', …]; closed = every month in it is closed, so sold dollars and spend are final
 export function tally(D, months) {

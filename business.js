@@ -1,7 +1,7 @@
 // Homestar HQ - Business Development (v1 2026-12-27, Calvin: "a business development section where I can put my business goals, my 5-year, 3-year, 1-year and month-to-month goals").
 // Goals live in board/goals and are Calvin's own words from the Painted Picture and the Master Business Plan; he edits them here. A goal with a metric shows its live number from the same maths as the Sales page (sales_calc.js, kpi_calc.js).
 import { esc, money, today, toast } from './sales_ui.js?v=2';
-import { shell, pickTab, need, mLab, mLong, openSet, keepSet, DET } from './dept_kit.js?v=1';
+import { shell, pickTab, need, mLab, mLong, openSet, keepSet, DET } from './dept_kit.js?v=2';
 import { months, calc } from './sales_calc.js?v=1';
 import { kpiCalc } from './kpi_calc.js?v=1';
 const TABS = [['all', 'All'], ['5y', '5 years'], ['3y', '3 years'], ['1y', 'This year'], ['mo', 'Month to month']];
