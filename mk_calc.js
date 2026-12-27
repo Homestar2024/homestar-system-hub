@@ -28,7 +28,7 @@ export function prepare(feed, doc) {
   // the open month: one line per job number, dated to its first piece, $0 jobs left out. No dollars until the month is closed.
   const through = String((doc && doc.through) || '').slice(0, 7), first = new Map(); real.filter(j => j.total > 0).forEach(j => { const b = base(j.job_no), p = first.get(b); if (!p || j.created_at < p.created_at) first.set(b, j); });
   const live = [...first.entries()].map(([b, j]) => ({ b, j, m: monOf(j.created_at) })).filter(x => x.m > through).map(x => mk({ no: x.b, m: x.m, sold: null, src: '' }, x.j));
-  // new customer = the month of their first paid job in Housecall Pro
+  // new customer = the month of their first job above $0 in Housecall Pro
   const cust = new Map(); real.filter(j => j.total > 0).forEach(j => { const p = cust.get(j.customer_id); if (!p || j.created_at < p.created_at) cust.set(j.customer_id, j); });
   return { ready: !!(J && E && L), at: feed && feed.at, through, jobs: closed.concat(live), leads: (L || []).map(l => ({ m: monOf(l.created_at), src: clean(l.source) })), est: (E || []).map(e => ({ m: monOf(e.created_at), src: clean(e.src) })), fresh: [...cust.values()].map(j => ({ m: monOf(j.created_at), src: clean(j.src) })), spend: ((doc && doc.spend) || []).map(s => ({ ...s, amt: +s.amt })) };
 }
