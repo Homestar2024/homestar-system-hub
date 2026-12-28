@@ -1,3 +1,4 @@
+// v1.52 2026-12-28 (Calvin): customer panel gets two folded sections, Past visits (every install, service and maintenance by month and year, with links to the maintenance sheet / service report in OneDrive) and Notes (what to raise before the next visit, with Dealt with). Reads visits + serviceCalls + installs + the new `hist` field. Calvin's side only (sees_all_boards); everyone else keeps the old panel.
 // v0.96 2026-12-03 (Calvin): Maintenance stat tiles (Due this month / Booked / Not booked / Overdue) open their list in the drawer; Back link from a customer to the list. Both seats.
 // Homestar System Hub - CUSTOMERS, NEW layout (v0.51, Jacob 2026-11-25, Calvin OK on the redesign). Built to match the Maintenance/Customers mockup
 // (mockups/hub-redesign-preview.html > Customers). Only used when html[data-layout=new]; Classic keeps maint.js untouched.
@@ -117,6 +118,22 @@ a{color:var(--accent)}
 .flag b{display:block}.flag small{color:var(--text2)}
 .eq{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
 .eq small{color:var(--text2)}.eq em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12px;white-space:nowrap}
+/* v1.52: folded Past visits and Notes */
+.fold{border:1px solid var(--border);border-radius:10px;margin-top:10px;background:var(--card)}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:13px 12px;font-weight:900;font-size:14px;min-height:46px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-top:-4px;flex:none}
+.fold[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+.fold .n{background:var(--raised);color:var(--text2);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+.fbody{padding:0 12px 6px}
+.hv{padding:11px 0;border-top:1px solid var(--border);font-size:13px;min-width:0}
+.hv .t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.hv .t b{font-size:14px}
+.hv .t a{margin-left:auto;font-size:12px;white-space:nowrap;color:var(--muted)}
+.hv .k1{font-weight:700;color:var(--k)}
+.hv p{margin:3px 0 0;color:var(--text2);overflow-wrap:anywhere}
+.hv .ds{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.hv .ds a{border:1px solid var(--accent);color:var(--accent);border-radius:8px;padding:9px 12px;font-weight:700;font-size:13px;text-decoration:none}
+.nt{display:flex;gap:10px;align-items:flex-start;margin-top:6px}.nt span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.4}.nt .btn{flex:none}
 h4{margin:18px 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .lanepick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .lanepick button{border:1px solid var(--border);background:var(--card);color:var(--text2);border-radius:20px;padding:5px 11px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
@@ -352,6 +369,52 @@ function warranty() {
 // ---------- customer drawer ----------
 function setDrawer(h) { const d = $('#drawer'); d.innerHTML = h; d.scrollTop = 0; K_.classList.add('open'); }
 function closeD() { K_.classList.remove('open'); openId = null; fromList = null; }
+// ---------- past visits + notes (v1.52, Calvin's side only) ----------
+const HIST_ON = !!(me && me.sees_all_boards);
+const HCPJOB = HCP + 'jobs/';
+const mlong = s => { const d = pd(s); return d ? d.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }) : 'Date not on file'; };
+const okUrl = u => typeof u === 'string' && /^https:\/\//i.test(u);
+const JUNK = /^(gst|pst|exempt|discount|rebate|sales|product sales|hours|installation service|service call|tax imported|adjustment|travel|ferry|living|cleanbc|bc hydro|\d+ ?-? ?year|\d+ ton|[\d,]+$)/i;
+const visTitle = items => { const l = (items || []).filter(x => typeof x === 'string'); const x = l.find(y => !JUNK.test(y.trim())); return x ? x.replace(/^(heat pump|furnace and a\/c|balanced|senville) - /i, '').replace(/:$/, '').replace(/ (installation )?included$/i, '').trim().replace(/^[^a-z]+$/, y => y.charAt(0) + y.slice(1).toLowerCase()) : ''; };
+const normJob = j => String(j ?? '').replace(/^#/, '').trim();
+// one list of finished visits: what the job import stores, topped up by `hist` (older jobs, sheet links, notes, corrected dates)
+function pastVisits(r) {
+ const rows = [], H = Array.isArray(r.hist) ? r.hist : [], used = new Set();
+ const add = (v, kind) => {
+  const job = normJob(v.job), i = job ? H.findIndex((h, n) => normJob(h.job) === job && !used.has(n)) : -1, h = i >= 0 ? H[i] : {}; if (i >= 0) used.add(i);
+  const docs = (h.docs || []).filter(d => okUrl(d.url)).slice();
+  if (okUrl(v.checklist) && !docs.some(d => /^maintenance sheet/i.test(d.label))) docs.unshift({ label: 'Maintenance sheet', url: v.checklist });
+  if (okUrl(v.report) && !docs.some(d => /report/i.test(d.label))) docs.push({ label: 'Report', url: v.report });
+  if (okUrl(v.trueflow) && !docs.some(d => /airflow/i.test(d.label))) docs.push({ label: 'Airflow report', url: v.trueflow });
+  rows.push({ job, date: h.date || v.date || '', kind: h.kind || kind, title: h.title || visTitle(v.items), uuid: v.uuid || h.uuid, docs, inHcp: !!h.hcpSheet });
+ };
+ (r.visits || []).filter(v => v && v.status === 'done').forEach(v => add(v, 'Maintenance'));
+ (r.serviceCalls || []).filter(v => v && (!v.status || v.status === 'done')).forEach(v => add(v, 'Service'));
+ (r.installs || []).filter(v => v && v.done).forEach(v => add(v, 'Install'));
+ H.forEach((h, n) => { if (!used.has(n) && h.kind && h.date) rows.push({ job: normJob(h.job), date: h.date, kind: h.kind, title: h.title || '', uuid: h.uuid, docs: (h.docs || []).filter(d => okUrl(d.url)), inHcp: !!h.hcpSheet }); });
+ return rows.sort((a, b) => (a.date || '') < (b.date || '') ? 1 : -1);
+}
+function visitsHtml(r) {
+ const L = pastVisits(r), inst = (r.installDate || '').slice(0, 7), col = { Maintenance: 'green', Service: 'amber', Install: 'accent' };
+ const row = v => `<div class="hv"><div class="t"><b>${mlong(v.date)}</b><span class="k1" style="--k:var(--${col[v.kind] || 'text2'})">${esc(v.kind)}</span>${/^job_[0-9a-f]+$/i.test(v.uuid || '') ? `<a href="${HCPJOB + esc(v.uuid)}" target="_blank" rel="noopener">Job #${esc(v.job)}</a>` : ''}</div>${v.title && v.title.toLowerCase() !== v.kind.toLowerCase() ? `<p>${esc(v.title)}</p>` : ''}${v.docs.length ? `<div class="ds">${v.docs.map(d => `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>`).join('')}</div>` : v.kind === 'Maintenance' ? `<p>${v.inHcp && v.uuid ? 'The sheet is attached to the Housecall Pro job.' : 'No maintenance sheet on file.'}</p>` : ''}</div>`;
+ const foot = inst && !L.some(v => (v.date || '').slice(0, 7) === inst) && !L.some(v => v.kind === 'Install') ? `<div class="hv"><div class="t"><b>${mlong(r.installDate)}</b><span class="k1" style="--k:var(--text2)">System installed</span></div><p>Install date on file. No Homestar install job is linked to it.</p></div>` : '';
+ return `<details class="fold" id="fold-v"><summary>Past visits <span class="n">${L.length}</span></summary><div class="fbody">${L.map(row).join('') + foot || '<div class="hv">No past visits on file.</div>'}</div></details>`;
+}
+function notesHtml(r) {
+ const L = [];
+ (r.flags || []).forEach((f, i) => { if (typeof f === 'string') L.push({ t: f, k: 'f' + i }); else if (f && f.text && !['done', 'resolved'].includes(f.status)) L.push({ t: f.text, d: f.date, src: f.src, k: 'f' + i }); });
+ (Array.isArray(r.hist) ? r.hist : []).forEach((h, i) => (h.notes || []).forEach((x, j) => { if (x.done) return; const v = [...(r.visits || []), ...(r.serviceCalls || []), ...(r.installs || [])].find(y => y && normJob(y.job) === normJob(h.job)); L.push({ t: x.t, d: x.d || h.date || (v && v.date) || '', src: x.src, k: 'h' + i + '.' + j }); }));
+ L.sort((a, b) => (a.d || '') < (b.d || '') ? 1 : -1);
+ const g = []; L.forEach(x => { const m = x.d ? mlong(x.d) : 'Any visit'; let q = g.find(y => y.m === m); if (!q) g.push(q = { m, l: [] }); q.l.push(x); });
+ const n = L.length + (r.notes ? 1 : 0);
+ return `<details class="fold" id="fold-n"><summary>Notes <span class="n">${n}</span></summary><div class="fbody">${r.notes ? `<div class="hv"><div class="t"><b>About this customer</b></div><p>${esc(r.notes)}</p></div>` : ''}${g.map(q => `<div class="hv"><div class="t"><b>${q.m}</b></div>${q.l.map(x => `<div class="nt"><span>${esc(x.t)}${x.src ? ` <small style="color:var(--muted)">${esc(x.src)}</small>` : ''}</span><button class="btn ghost sm" data-ndone="${x.k}">Dealt with</button></div>`).join('')}</div>`).join('')}${n ? '' : '<div class="hv">Nothing to raise.</div>'}</div></details>`;
+}
+async function noteDone(k) {
+ const r = byId(openId); if (!r) return; let patch;
+ if (k[0] === 'f') { const i = +k.slice(1), fl = (r.flags || []).map(x => typeof x === 'string' ? x : { ...x }); if (fl[i] == null) return; fl[i] = typeof fl[i] === 'string' ? { text: fl[i], status: 'done', doneDate: TODAY_S } : { ...fl[i], status: 'done', doneDate: TODAY_S }; patch = { flags: fl }; }
+ else { const [i, j] = k.slice(1).split('.').map(Number), h = JSON.parse(JSON.stringify(r.hist || [])); if (!h[i] || !h[i].notes || !h[i].notes[j]) return; h[i].notes[j].done = TODAY_S; patch = { hist: h }; }
+ const ok = await saveCust(r, patch, 'Marked as dealt with'); if (ok && openId === r.id) { const d = $('#drawer'), y = d.scrollTop, v = $('#fold-v'), vo = v && v.open; openC(r.id); const nn = $('#fold-n'); if (nn) nn.open = true; if (vo) $('#fold-v').open = true; d.scrollTop = y; }
+}
 function openC(id) {
  const r = byId(id); if (!r) return; openId = id; const f = deepFlag(r), m = mins(r), s = st(r), up = upcoming(r), u = units(r), pr = price(r), ld = lastDeep(r), url = hcpCust(r.id);
  const tel = String(r.phone || '').replace(/[^\d+]/g, '');
@@ -362,13 +425,13 @@ function openC(id) {
  <div class="vis"><div><span>Next due</span><b>${nice(due(r))}</b>${r.nextDueOverride ? '<small>set by hand</small>' : ''}</div><div><span>Status</span><b style="color:var(--${s === 'booked' ? 'green' : s === 'overdue' ? 'red' : 'amber'})">${s === 'booked' ? 'Booked ' + nice(up.date) + (vStart(up) ? ' ' + esc(vStart(up)) : '') : s === 'overdue' ? 'Overdue' : 'Not booked'}</b></div>
  <div><span>Time</span><b>${u.length ? fmtT(m) : '—'}</b><small>${u.length ? u.length + ' unit' + (u.length === 1 ? '' : 's') + ' × 45 min' : 'equipment not on file'}</small></div><div><span>Price</span><b>${pr ? esc(String(pr[0]).split(/\s[-–(]/)[0]) : '—'}</b><small>${pr ? esc(pr[1]) : 'not on file'}</small></div></div>
  ${f ? `<div class="flag" style="--c:var(--${f[1]})"><b>${f[0]}</b><small>${esc(f[2])} · rule: suggested at 2 yrs, highly suggested at 4</small></div>` : `<div class="flag" style="--c:var(--${ld || r.installDate ? 'green' : 'muted'})"><b>${ld || r.installDate ? 'No deep clean needed' : 'Deep clean: not enough info'}</b><small>${ld ? 'last deep clean ' + full(ld) : r.installDate ? 'installed ' + full(r.installDate) : 'no install date or deep clean on file'}</small></div>`}
- ${openFlags.length ? `<h4>Raise at next visit</h4>${openFlags.map(x => `<div class="eq"><span>${esc(x.text)}</span>${x.date ? `<em>${md(x.date)}</em>` : ''}</div>`).join('')}` : ''}
+ ${HIST_ON ? visitsHtml(r) + notesHtml(r) : openFlags.length ? `<h4>Raise at next visit</h4>${openFlags.map(x => `<div class="eq"><span>${esc(x.text)}</span>${x.date ? `<em>${md(x.date)}</em>` : ''}</div>`).join('')}` : ''}
  ${up ? '' : `<h4>Booking email</h4>${offers(r)}`}
- ${r.notes ? `<h4>Notes</h4><div class="eq"><span>${esc(r.notes)}</span></div>` : ''}
+ ${!HIST_ON && r.notes ? `<h4>Notes</h4><div class="eq"><span>${esc(r.notes)}</span></div>` : ''}
  <h4>Equipment</h4>${(r.equipment || []).map(e => `<div class="eq"><span>${esc(e.type || 'Equipment')}</span><small>${esc([e.make, e.model].filter(Boolean).join(' '))}</small><em>${UNIT.test(e.type || '') && !NOTUNIT.test(e.type || '') ? '45 min' : ''}</em></div>`).join('') || '<div class="eq"><small>None on file</small></div>'}
  <h4>Filters</h4>${(r.filters || []).map(x => `<div class="eq"><span>${esc(x)}</span></div>`).join('') || '<div class="eq"><small>None on file</small></div>'}
  <h4>Warranty</h4><div class="eq"><span>Parts</span><small>${wParts(r) ? 'until ' + full(wParts(r)) : 'not on file'}</small></div><div class="eq"><span>Labour</span><small>${wLab(r) ? 'until ' + full(wLab(r)) : 'not on file'}</small></div>
- <h4>Past visits</h4>${done.slice(0, 6).map(v => `<div class="eq"><span>${esc(/deep clean/i.test((v.items || []).join(' ')) ? 'Deep clean' : (v.items || [])[0] || 'Maintenance')}</span><small>${nice(v.date)}</small>${v.job ? `<em>#${esc(v.job)}</em>` : ''}</div>`).join('')}${r.installDate ? `<div class="eq"><span>Install</span><small>${nice(r.installDate)}</small></div>` : ''}${!done.length && !r.installDate ? '<div class="eq"><small>None on file</small></div>' : ''}
+ ${HIST_ON ? '' : `<h4>Past visits</h4>${done.slice(0, 6).map(v => `<div class="eq"><span>${esc(/deep clean/i.test((v.items || []).join(' ')) ? 'Deep clean' : (v.items || [])[0] || 'Maintenance')}</span><small>${nice(v.date)}</small>${v.job ? `<em>#${esc(v.job)}</em>` : ''}</div>`).join('')}${r.installDate ? `<div class="eq"><span>Install</span><small>${nice(r.installDate)}</small></div>` : ''}${!done.length && !r.installDate ? '<div class="eq"><small>None on file</small></div>' : ''}`}
  <div class="acts">${up ? `<button class="btn ghost" data-resched="${esc(r.id)}">Reschedule</button>` : ''}${url ? `<a class="btn ghost" href="${url}" target="_blank" rel="noopener">Open in HCP</a>` : ''}<button class="btn ghost" data-edit="${esc(r.id)}">Edit record</button></div>`);
 }
 const TYPES = ['Ducted heat pump', 'Ductless heat pump (outdoor)', 'Ductless head (indoor)', 'Air handler', 'Gas furnace', 'Oil furnace', 'Electric furnace', 'Air-to-water heat pump', 'Boiler', 'HRV / ERV', 'Thermostat', 'Air filter', 'Heat kit', 'Evaporator coil', 'Other'];
@@ -490,6 +553,7 @@ R.addEventListener('click', async e => {
  const gr = t.closest('[data-gaprow]'); if (gr && !t.closest('[data-open]')) { gr.classList.toggle('open'); return; }
  const sl = t.closest('[data-statl]'); if (sl) { openList(sl.dataset.statl); return; }
  const op = t.closest('[data-open]'); if (op) { const fl = fromList && op.closest('#drawer') ? fromList : null; openC(op.dataset.open); if (fl) { fromList = fl; const d = $('#drawer'); d.insertAdjacentHTML('afterbegin', `<button class="backl" data-statl="${fl}">← Back to ${esc(STATL[fl].t)}</button>`); } else fromList = null; return; }
+ const nd = t.closest('[data-ndone]'); if (nd) { nd.disabled = true; await noteDone(nd.dataset.ndone); nd.disabled = false; return; }
  const ed = t.closest('[data-edit]'); if (ed) { editC(ed.dataset.edit); return; }
  const sv = t.closest('[data-save]'); if (sv) { sv.disabled = true; await saveC(sv.dataset.save); sv.disabled = false; return; }
  if (t.closest('[data-addeq]')) { $('#f-eq').insertAdjacentHTML('beforeend', eqRow(null, null)); eqCount(); return; }
