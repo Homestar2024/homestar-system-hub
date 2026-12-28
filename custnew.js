@@ -1,3 +1,4 @@
+// v1.53 2026-12-28 (Calvin): Past visits and Notes on Jacob's side too, same as Calvin's.
 // v1.52 2026-12-28 (Calvin): customer panel gets two folded sections, Past visits (every install, service and maintenance by month and year, with links to the maintenance sheet / service report in OneDrive) and Notes (what to raise before the next visit, with Dealt with). Reads visits + serviceCalls + installs + the new `hist` field. Calvin's side only (sees_all_boards); everyone else keeps the old panel.
 // v0.96 2026-12-03 (Calvin): Maintenance stat tiles (Due this month / Booked / Not booked / Overdue) open their list in the drawer; Back link from a customer to the list. Both seats.
 // Homestar System Hub - CUSTOMERS, NEW layout (v0.51, Jacob 2026-11-25, Calvin OK on the redesign). Built to match the Maintenance/Customers mockup
@@ -369,8 +370,8 @@ function warranty() {
 // ---------- customer drawer ----------
 function setDrawer(h) { const d = $('#drawer'); d.innerHTML = h; d.scrollTop = 0; K_.classList.add('open'); }
 function closeD() { K_.classList.remove('open'); openId = null; fromList = null; }
-// ---------- past visits + notes (v1.52, Calvin's side only) ----------
-const HIST_ON = !!(me && me.sees_all_boards);
+// ---------- past visits + notes (v1.52 Calvin's side, v1.53 Jacob's side too) ----------
+const HIST_ON = true;
 const HCPJOB = HCP + 'jobs/';
 const mlong = s => { const d = pd(s); return d ? d.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }) : 'Date not on file'; };
 const okUrl = u => typeof u === 'string' && /^https:\/\//i.test(u);
