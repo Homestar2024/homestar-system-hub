@@ -2,7 +2,9 @@
 // fills the company template (J25 start + rows D..I, unhides rows), writes every formula's cached value from our own
 // maths (C dates, J regular, K overtime, N row total, K19/L19 period, C90:F90 dept totals, C94 over 80, C96 total)
 // and the linked text boxes, and sets fullCalcOnLoad so Excel recalculates on open. Returns a Uint8Array.
-// rows = [{date:'YYYY-MM-DD', job, dept:'I - Install', start:'HH:MM', end:'HH:MM'}] (max 4 per day)
+// rows = [{date:'YYYY-MM-DD', job, dept:'I - Install', start:'HH:MM', end:'HH:MM'}] (56 rows in all; a day may have more than 4)
+// v4 2026-12-29 (Calvin): a day with more than 4 rows borrows unused hidden rows from the nearest other days (next days first),
+// so the table stays 56 rows and every total, formula range and text box keeps its place. Sheets with 4 or fewer a day build exactly as before.
 // v3 2026-11-24 (Calvin): a row with sick:true is a paid sick day - Job 'Sick', no dept or clock times, its hours go in the
 // Sick column (L) and the row total (N), NOT the Regular/Overtime totals (C96 = worked hours). Any row's note goes in Notes (O).
 // Returns total (worked, = C96) and sick. rows may carry {sick, hours, note}.
@@ -22,7 +24,18 @@ export async function buildTimesheetXlsx(JSZip, templateBytes, rows, startIso, e
     (byDay[n] = byDay[n] || []).push(r);
   });
   const placed = [];
-  for (const [n, rs] of Object.entries(byDay)) { if (rs.length > 4) throw new Error('more than 4 rows on ' + rs[0].date + ' - send it to Claude to file'); rs.forEach((r, i) => placed.push({ ...r, row: 30 + 4 * n + i })); }
+  // rows per day: 4 each like the template; a longer day takes spare rows (a day always keeps at least one)
+  const cnt = Array.from({ length: 14 }, (_, n) => (byDay[n] || []).length), cap = cnt.map(c => Math.max(4, c));
+  let over = cap.reduce((a, b) => a + b, 0) - 56;
+  for (let n = 0; n < 14 && over > 0; n++) {
+    let need = cnt[n] - 4; if (need <= 0) continue;
+    const near = []; for (let k = n + 1; k < 14; k++) near.push(k); for (let k = n - 1; k >= 0; k--) near.push(k);
+    for (const k of near) { const take = Math.min(need, cap[k] - Math.max(1, cnt[k])); if (take > 0) { cap[k] -= take; need -= take; over -= take; } if (!need) break; }
+  }
+  if (over > 0) throw new Error('more rows than the timesheet can hold (56) - send it to Claude to file');
+  const firstRow = [], dayOf = {}; let nextRow = 30;
+  cap.forEach((c, n) => { firstRow[n] = nextRow; for (let i = 0; i < c; i++) dayOf[nextRow + i] = [n, i]; nextRow += c; });
+  for (const [n, rs] of Object.entries(byDay)) rs.forEach((r, i) => placed.push({ ...r, row: firstRow[n] + i }));
   const cellRe = (ref) => new RegExp('<c r="' + ref + '"([^>]*?)(/>|>([\\s\\S]*?)</c>)');
   const setc = (ref, val) => {
     const m = x.match(cellRe(ref)); if (!m) throw new Error('template cell missing ' + ref);
@@ -32,9 +45,21 @@ export async function buildTimesheetXlsx(JSZip, templateBytes, rows, startIso, e
     x = x.replace(m[0], nw);
   };
   const t12 = (hm) => { const [h, mi] = hm.split(':').map(Number); return [(((h % 12) || 12) * 60 + mi) / 1440, h < 12 ? 'AM' : 'PM']; };
+  // rows that now belong to another day: date formula, that day's shading, and hidden/outline like the template's own rows
+  const rowRe = (R) => new RegExp('<row r="' + R + '"[^>]*>[\\s\\S]*?</row>');
+  const shade = (R) => [...x.match(rowRe(R))[0].matchAll(/<c r="[A-Z]+\d+" s="(\d+)"/g)].map(m => m[1]);
+  const shades = [shade(30), shade(34)];   // the template shades days in turn
+  for (let R = 30; R <= 85; R++) {
+    const [n, i] = dayOf[R]; if (n === Math.floor((R - 30) / 4) && i === (R - 30) % 4 && (i || !n || firstRow[n - 1] === R - 4)) continue;
+    let k = 0; const f = i ? 'C' + (R - 1) : 'C' + firstRow[n - 1] + '+1', old = x.match(rowRe(R))[0];
+    let nw = old.replace(/<row [^>]*>/, (t) => { t = t.replace(/ (hidden|outlineLevel|collapsed)="[^"]*"/g, ''); return t.replace(/>$/, i ? ` hidden="1" outlineLevel="${Math.min(i, 3)}">` : ' collapsed="1">'); });
+    if (R !== 85) nw = nw.replace(/(<c r="[A-Z]+\d+" s=")\d+"/g, (m, a) => a + shades[n % 2][k++] + '"');   // 85 keeps the table's bottom border
+    nw = nw.replace(/(<c r="C\d+"[^>]*>)[\s\S]*?<\/c>/, (m, a) => `${a}<f>${f}</f><v>0</v></c>`);
+    x = x.replace(old, () => nw);
+  }
   setc('J25', serial);
   const val = {}; // cached formula values
-  for (let R = 30; R <= 85; R++) { val['C' + R] = serial + Math.floor((R - 30) / 4); val['J' + R] = 0; val['K' + R] = 0; val['N' + R] = 0; }
+  for (let R = 30; R <= 85; R++) { val['C' + R] = serial + dayOf[R][0]; val['J' + R] = 0; val['K' + R] = 0; val['N' + R] = 0; }
   const dept = { 'S - Service': 0, 'M - Maintenance': 0, 'I - Install': 0, 'O - Office': 0 }; let tot = 0, sick = 0;
   for (const r of placed) {
     const R = r.row;

@@ -728,7 +728,7 @@ export function mountTimesheets(root, { sb, me, people, look, css }) {
       }
       const tok = await msToken();
       S.fileStep = 'Building the Excel…'; drawSent();
-      const [{ default: JSZip }, { buildTimesheetXlsx }] = await Promise.all([import('https://esm.sh/jszip@3.10.1'), import('./ts_excel.js?v=3')]);
+      const [{ default: JSZip }, { buildTimesheetXlsx }] = await Promise.all([import('https://esm.sh/jszip@3.10.1'), import('./ts_excel.js?v=4')]);
       const { data: tpl, error: te } = await sb.storage.from('timesheets').download('_template/timesheet_template.xlsx');
       if (te) throw new Error("Couldn't load the timesheet template: " + te.message);
       const rows = (sh.rows || []).map(r => ({ date: r.date, job: r.job, dept: r.dept, start: r.start, end: r.end, sick: !!r.sick, hours: r.hours, note: r.xnote || '' }));
