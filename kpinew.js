@@ -165,11 +165,21 @@ const CSS = `
  .open .drawer{transform:none}
  .handle{display:block}
  .dl{grid-template-columns:130px 1fr}
+}
+/* v5 (Calvin 2026-12-30), Sales page only (.pl2): on a phone the detail tables become two-line lists, so no column is cut off */
+.pls{display:none}
+@media(max-width:820px){
+ .pl2 .hasl table{display:none}.pl2 .pls{display:block}
+ .pls>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--border)}.pls>div:last-child{border-bottom:0}
+ .pls b{font-size:14px;font-weight:800;color:var(--text);overflow-wrap:anywhere}.pls .v{font-size:14px;font-weight:700;color:var(--text);text-align:right;white-space:nowrap}.pls .m{font-size:13px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}.pls .r{text-align:right}
+ .pl2 .acc summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.pl2 .acc summary span{grid-column:1;grid-row:2;margin:0}.pl2 .acc summary::after{grid-column:2;grid-row:1/span 2;align-self:center}
+ .pl2 .ph{flex-wrap:wrap;gap:2px 10px}.pl2 .ph h2{flex:1 1 0;min-width:min-content}.pl2 .ph .meta{order:3;flex:1 0 100%;margin:0;text-align:left}
 }`;
 
-export function mountKpiNew(host, db) {
+export function mountKpiNew(host, db, opts) {
+const PL = !!(opts && opts.phoneLists);   // Jacob's KPI page mounts this without it and stays as it was
 const R = host.shadowRoot || host.attachShadow({ mode: 'open' });
-R.innerHTML = `<style>${CSS}</style><div class="k" id="k">
+R.innerHTML = `<style>${CSS}</style><div class="k${PL ? ' pl2' : ''}" id="k">
  <div class="top"><div><h1>KPIs</h1><div class="sub" id="sub">Loading KPIs…</div></div></div>
  <div class="filters"><div class="seg dept" id="dept"></div><div class="pwrap"><div class="seg per" id="per"></div><select class="psel" id="psel" hidden aria-label="Pick the month or quarter"></select></div></div>
  <section class="stats" id="stats"></section>
@@ -260,11 +270,11 @@ function hbars(el, rows) {   // rows: [name, value(0-1), target(0-1)]
  if (!ok.length) { el.innerHTML = empty('No job costing for this period yet.'); return; }
  const W = Math.max(280, el.clientWidth), rh = 44, H = rows.length * rh + 30, P = { l: W < 420 ? 92 : 110, r: 56 };
  const hi = Math.max(.6, ...rows.map(r => Math.max(r[1] || 0, r[2] || 0)) ) , max = Math.ceil(hi * 10) / 10, sx = v => P.l + (W - P.l - P.r) * Math.max(0, v) / max;
- const b = rows.map(([n, v, t], i) => { const y = 10 + i * rh, w = v == null ? 0 : Math.max(0, sx(v) - P.l), rr = Math.min(4, w);
+ const b = rows.map(([n, v, t], i) => { const y = 10 + i * rh, w = v == null ? 0 : Math.max(0, sx(v) - P.l), rr = Math.min(4, w), vx = (v == null ? P.l : sx(v)) + 8, tx = PL && t != null && sx(t) > vx - 6 && sx(t) < vx + 48 ? sx(t) + 8 : vx;
   return `<text x="${P.l - 10}" y="${y + 18}" class="lb" text-anchor="end">${n}</text>
   ${w > 0 ? `<path d="M${P.l},${y + 6} h${w - rr} q${rr},0 ${rr},${rr} v${16 - 2 * rr} q0,${rr} -${rr},${rr} h-${w - rr}Z" fill="var(--s1)"/>` : ''}
   ${t != null ? `<line x1="${sx(t)}" x2="${sx(t)}" y1="${y + 1}" y2="${y + 31}" class="target"/>` : ''}
-  <text x="${(v == null ? P.l : sx(v)) + 8}" y="${y + 21}" class="val">${v == null ? '—' : (v * 100).toFixed(1) + '%'}</text>
+  <text x="${tx}" y="${y + 21}" class="val">${v == null ? '—' : (v * 100).toFixed(1) + '%'}</text>
   <rect x="0" y="${y}" width="${W}" height="${rh}" fill="transparent" data-tip="${tipA(`<b>${n}</b><br>${v == null ? 'no data' : (v * 100).toFixed(1) + '% gross'}${t != null ? ' · target ' + Math.round(t * 100) + '%' : ''}`)}"/>`; }).join('');
  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="svg">${b}<text x="${P.l}" y="${H - 6}" class="ax">Dashed line = department target</text></svg>` + table(rows.map(([n, v, t]) => [n, v == null ? '—' : (v * 100).toFixed(1) + '%', t == null ? '' : Math.round(t * 100) + '%']), ['Department', 'Gross margin', 'Target']);
 }
@@ -303,9 +313,12 @@ function segs() {
  sel.innerHTML = opts.map(([v, l]) => `<option value="${v}"${a[v] ? '' : ' disabled'}${v === kPeriod ? ' selected' : ''}>${esc(l)}${a[v] ? '' : ' — not closed yet'}</option>`).join('');
 }
 const stat = (l, v, s, st) => `<div class="stat ${st || ''}"><div class="sl">${esc(l)}</div><div class="sv" title="${esc(v)}">${esc(v)}</div><div class="ss">${st ? '<span class="dot"></span>' : ''}${esc(s)}</div></div>`;
+// phone: rows of [name, value, second line, badge]
+const pls = (rows) => PL ? `<div class="pls">${rows.map(([b, v, m, r]) => `<div><b>${b}</b><span class="v">${v}</span><span class="m">${m}</span><span class="r">${r || ''}</span></div>`).join('')}</div>` : '';
+const dot3 = (...a) => a.filter(Boolean).join(' · ');
 const tbl = (head, rows, numCols) => `<table><tr>${head.map((h, i) => `<th${numCols && numCols.includes(i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr>${rows.join('')}</table>`;
 const tr = (cells, numCols, attrs) => `<tr${attrs || ''}>${cells.map((c, i) => `<td${numCols && numCols.includes(i) ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`;
-const acc = (id, t, s, body) => `<details data-id="${id}"${openAcc.has(id) ? ' open' : ''}><summary><b>${esc(t)}</b><span>${esc(s)}</span></summary><div class="accb">${body}</div></details>`;
+const acc = (id, t, s, body) => `<details data-id="${id}"${openAcc.has(id) ? ' open' : ''}><summary><b>${esc(t)}</b><span>${esc(s)}</span></summary><div class="accb${PL ? ' hasl' : ''}">${body}</div></details>`;
 
 function mColor(m, dept, flag) { if (flag === 'costs not logged yet' || flag === 'no charge' || m == null) return 'var(--muted)'; const t = (TARGETS[dept] || {}).gross; const g = rag(m, t != null ? t : .42); return g === 'good' ? 'var(--green)' : g === 'warn' ? 'var(--amber)' : 'var(--red)'; }
 function mPill(c, dept) { const txt = c.flag === 'costs not logged yet' ? 'no costs' : c.flag === 'no charge' ? 'no charge' : pct(c.margin); return `<span class="mp" style="--c:${mColor(c.margin, dept, c.flag)}">${esc(txt)}</span>`; }
@@ -414,17 +427,17 @@ function draw() {
  }
  const wr = W.filter(inDept).sort((a, b) => a.wip - b.wip); const wsum = f => Math.round(wr.reduce((s, w) => s + Number(w[f]), 0) * 100) / 100; const wip = wsum('wip'); const wasof = (wr[0] && wr[0].as_of) || (W[0] && W[0].as_of) || asOf;
  if (K.wip) parts.push(acc('wip', 'Work in progress at ' + closedLabel(wasof), wr.length ? wr.length + ' job' + (wr.length === 1 ? '' : 's') + ' · ' + compact(Math.abs(wip)) + (wip < 0 ? ' billed ahead' : ' open') : 'no open jobs at the close',
-  wr.length ? `<p class="lead">${money(wsum('cost_to_date'))} spent, ${money(wsum('billed_to_date'))} billed.</p>` + tbl(['Job', 'Spent', 'Billed', 'WIP', 'Status at close'], wr.map(w => tr([esc(String(w.key).replace('-', ', ') + ' ' + String(w.customer).split(' ').pop()), money(Number(w.cost_to_date)), money(Number(w.billed_to_date)), money(Number(w.wip)), esc(w.status_at_close)], [1, 2, 3])), [1, 2, 3]) : '<p class="lead">No open jobs at the close.</p>'));
+  wr.length ? `<p class="lead">${money(wsum('cost_to_date'))} spent, ${money(wsum('billed_to_date'))} billed.</p>` + tbl(['Job', 'Spent', 'Billed', 'WIP', 'Status at close'], wr.map(w => tr([esc(String(w.key).replace('-', ', ') + ' ' + String(w.customer).split(' ').pop()), money(Number(w.cost_to_date)), money(Number(w.billed_to_date)), money(Number(w.wip)), esc(w.status_at_close)], [1, 2, 3])), [1, 2, 3]) + pls(wr.map(w => [esc(String(w.key).replace('-', ', ') + ' ' + String(w.customer).split(' ').pop()), money(Number(w.wip)), dot3('Spent ' + money(Number(w.cost_to_date)), 'billed ' + money(Number(w.billed_to_date)), esc(w.status_at_close || '')), '<span class="m">WIP</span>'])) : '<p class="lead">No open jobs at the close.</p>'));
  if (start) {
   const jr = P.filter(p => inPer(p) && Number(p.gross) > 0 && inDept(p)).sort((a, b) => a.completed < b.completed ? 1 : -1);
-  parts.push(acc('jobs', 'Jobs behind the average ticket', jr.length + ' jobs', tbl(['Completed', 'Job', 'Customer', 'Revenue', 'Rebate claim', 'Lead source'], jr.map(p => tr([esc(dshort(p.completed)), esc(p.job), esc(p.customer), money(Number(p.gross)), Number(p.rebate_claim) ? money(Number(p.rebate_claim)) : '', esc(p.lead_source || '')], [3, 4])), [3, 4])));
+  parts.push(acc('jobs', 'Jobs behind the average ticket', jr.length + ' jobs', tbl(['Completed', 'Job', 'Customer', 'Revenue', 'Rebate claim', 'Lead source'], jr.map(p => tr([esc(dshort(p.completed)), esc(p.job), esc(p.customer), money(Number(p.gross)), Number(p.rebate_claim) ? money(Number(p.rebate_claim)) : '', esc(p.lead_source || '')], [3, 4])), [3, 4]) + pls(jr.map(p => [esc(p.customer), money(Number(p.gross)), dot3('#' + esc(p.job), esc(dshort(p.completed)), esc(p.lead_source || ''), Number(p.rebate_claim) ? 'rebate claim ' + money(Number(p.rebate_claim)) : '')]))));
   const er = E.filter(e => e.created >= start && e.created <= end && inDept(e)).sort((a, b) => a.created < b.created ? 1 : -1);
   const stc = { won: 'var(--green)', pending: 'var(--accent)', lost: 'var(--red)' };
-  parts.push(acc('est', 'Estimates behind the close ratio', er.length + ' estimates · ' + er.filter(e => e.result === 'won').length + ' won', tbl(['Estimate', 'Created', 'Customer', 'Value', 'Result'], er.map(e => { const k = e.result === 'won' ? 'won' : e.result === 'pending' ? 'pending' : 'lost'; return tr([esc(e.estimate), esc(dshort(e.created)), esc(e.customer), money(Number(e.value)), `<span class="st" style="--c:${stc[k]}">${esc(e.result)}</span>`], [3]); }), [3])));
+  parts.push(acc('est', 'Estimates behind the close ratio', er.length + ' estimates · ' + er.filter(e => e.result === 'won').length + ' won', tbl(['Estimate', 'Created', 'Customer', 'Value', 'Result'], er.map(e => { const k = e.result === 'won' ? 'won' : e.result === 'pending' ? 'pending' : 'lost'; return tr([esc(e.estimate), esc(dshort(e.created)), esc(e.customer), money(Number(e.value)), `<span class="st" style="--c:${stc[k]}">${esc(e.result)}</span>`], [3]); }), [3]) + pls(er.map(e => [esc(e.customer), money(Number(e.value)), dot3('#' + esc(e.estimate), esc(dshort(e.created))), `<span class="st" style="--c:${stc[e.result === 'won' ? 'won' : e.result === 'pending' ? 'pending' : 'lost']}">${esc(e.result)}</span>`]))));
   const m = {}; jr.forEach(p => { const k = p.lead_source || 'Unknown'; m[k] = m[k] || { jobs: 0, gross: 0 }; m[k].jobs++; m[k].gross += Number(p.gross); });
   const tot = Object.values(m).reduce((s, x) => s + x.gross, 0), keys = Object.keys(m).sort((a, b) => m[b].gross - m[a].gross);
   const line = keys.slice(0, 3).map(k => k + ' ' + (tot ? Math.round(m[k].gross / tot * 100) : 0) + '%').join(' · ') + (keys.length > 3 ? ' · other ' + (tot ? Math.round(keys.slice(3).reduce((s, k) => s + m[k].gross, 0) / tot * 100) : 0) + '%' : '');
-  parts.push(acc('leads', 'Lead source performance', line || 'no jobs', tbl(['Lead source', 'Jobs', 'Revenue', 'Share'], keys.map(k => tr([esc(k), String(m[k].jobs), money(m[k].gross), tot ? Math.round(m[k].gross / tot * 100) + '%' : '—'], [1, 2, 3])), [1, 2, 3])));
+  parts.push(acc('leads', 'Lead source performance', line || 'no jobs', tbl(['Lead source', 'Jobs', 'Revenue', 'Share'], keys.map(k => tr([esc(k), String(m[k].jobs), money(m[k].gross), tot ? Math.round(m[k].gross / tot * 100) + '%' : '—'], [1, 2, 3])), [1, 2, 3]) + pls(keys.map(k => [esc(k), money(m[k].gross), m[k].jobs + (m[k].jobs === 1 ? ' job' : ' jobs'), `<span class="m">${tot ? Math.round(m[k].gross / tot * 100) + '%' : '—'}</span>`]))));
  }
  $('#acc').innerHTML = parts.join('');
 }
