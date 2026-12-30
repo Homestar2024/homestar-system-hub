@@ -824,7 +824,7 @@ function njHrDays(raw){const h=njHr;if(!h||!h.base)return [];const today=njIso(n
   let s=J.length?(wk?Math.min(480,J[0].s):J[0].s):480;const le=J.length?Math.max(...J.map(j=>j.e)):0;let e;
   if(fut)e=s+480;else if(isT)e=Math.max(s,le,wk?Math.min(nm,s+480):0);else e=Math.max(le,wk?s+480:0);
   const sv=raw?null:HE[b.d],o=fut?null:(PE[b.d]||(sv&&sv.s&&sv.e?sv:null));if(o){s=njMin(o.s);e=njMin(o.e)}
-  const src=fut?"":((wk&&(!J.length||J[0].s>s)?njT12(s)+" office":"")+(J.length?(wk&&J[0].s>s?" · ":"")+J.slice(0,3).map(j=>(j.job?j.job+" ":"")+(j.cust?j.cust+" ":"")+njT12(j.s).replace(/ (AM|PM)$/,"")+"–"+njT12(j.e)).join(" · ")+(J.length>3?" · +"+(J.length-3)+" more":""):" · no HCP time")+(isT?" · so far ("+njT12(nm)+")":""));
+  const src=fut?"":((wk&&(!J.length||J[0].s>s)?njT12(s)+" office":"")+(J.length?(wk&&J[0].s>s?" · ":"")+J.slice(0,3).map(j=>(j.job?j.job+" ":"")+(j.cust?j.cust+" ":"")+((j.s<720)===(j.e<720)?njT12(j.s).replace(/ (AM|PM)$/,""):njT12(j.s))+"–"+njT12(j.e)).join(" · ")+(J.length>3?" · +"+(J.length-3)+" more":""):" · no HCP time")+(isT?" · so far ("+njT12(nm)+")":""));
   return {d:b.d,wd:b.wd,s,e,h:Math.max(0,e-s)/60,fut,isT,src,saved:!!(sv&&sv.s&&!fut),pend:!!PE[b.d]&&!fut}}).filter(Boolean)}
 function njHrCalc(){const D=njHrDays();let w=0,rest=0;D.forEach(x=>{if(x.fut)rest+=8;else{w+=x.h;if(x.isT&&x.wd%6)rest+=Math.max(0,8-x.h)}});
  const worked=Math.round(w*10)/10;return {D,worked,left:Math.round((80-worked)*10)/10,proj:Math.round((w+rest)*10)/10}}
