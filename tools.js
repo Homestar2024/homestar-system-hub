@@ -141,7 +141,7 @@ export function mountTools(host, db, extra) {
   if (tool === 'timesheets') {   // v0.31 Timesheets tool (timesheets.js)
     let off = null, gone = false;
     root.innerHTML = '<div class="muted" style="padding:12px">Loading timesheets…</div>';
-    import('./timesheets.js?v=31').then(m => { if (!gone) off = m.mountTimesheets(root, extra || {}); }).catch(e => { root.textContent = "Couldn't load Timesheets (" + e.message + '). Reload the page.'; });
+    import('./timesheets.js?v=32').then(m => { if (!gone) off = m.mountTimesheets(root, extra || {}); }).catch(e => { root.textContent = "Couldn't load Timesheets (" + e.message + '). Reload the page.'; });
     return () => { gone = true; if (off) off(); else root.innerHTML = ''; };
   }
   if (tool === 'airbalance' && extra && extra.me && extra.me.sees_all_boards) {   // v1.26 Air balancing (airbalance.js, Calvin 2026-12-22)
