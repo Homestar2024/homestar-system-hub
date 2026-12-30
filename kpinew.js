@@ -270,11 +270,11 @@ function hbars(el, rows) {   // rows: [name, value(0-1), target(0-1)]
  if (!ok.length) { el.innerHTML = empty('No job costing for this period yet.'); return; }
  const W = Math.max(280, el.clientWidth), rh = 44, H = rows.length * rh + 30, P = { l: W < 420 ? 92 : 110, r: 56 };
  const hi = Math.max(.6, ...rows.map(r => Math.max(r[1] || 0, r[2] || 0)) ) , max = Math.ceil(hi * 10) / 10, sx = v => P.l + (W - P.l - P.r) * Math.max(0, v) / max;
- const b = rows.map(([n, v, t], i) => { const y = 10 + i * rh, w = v == null ? 0 : Math.max(0, sx(v) - P.l), rr = Math.min(4, w), vx = (v == null ? P.l : sx(v)) + 8, tx = PL && t != null && sx(t) > vx - 6 && sx(t) < vx + 48 ? sx(t) + 8 : vx;
+ const b = rows.map(([n, v, t], i) => { const y = 10 + i * rh, w = v == null ? 0 : Math.max(0, sx(v) - P.l), rr = Math.min(4, w), vx = (v == null ? P.l : sx(v)) + 8, inn = PL && t != null && w > 60 && sx(t) > vx - 6 && sx(t) < vx + 48;
   return `<text x="${P.l - 10}" y="${y + 18}" class="lb" text-anchor="end">${n}</text>
   ${w > 0 ? `<path d="M${P.l},${y + 6} h${w - rr} q${rr},0 ${rr},${rr} v${16 - 2 * rr} q0,${rr} -${rr},${rr} h-${w - rr}Z" fill="var(--s1)"/>` : ''}
   ${t != null ? `<line x1="${sx(t)}" x2="${sx(t)}" y1="${y + 1}" y2="${y + 31}" class="target"/>` : ''}
-  <text x="${tx}" y="${y + 21}" class="val">${v == null ? '—' : (v * 100).toFixed(1) + '%'}</text>
+  <text x="${inn ? sx(v) - 8 : vx}" y="${y + (inn ? 18.5 : 21)}" class="val"${inn ? ' text-anchor="end" style="fill:#fff"' : ''}>${v == null ? '—' : (v * 100).toFixed(1) + '%'}</text>
   <rect x="0" y="${y}" width="${W}" height="${rh}" fill="transparent" data-tip="${tipA(`<b>${n}</b><br>${v == null ? 'no data' : (v * 100).toFixed(1) + '% gross'}${t != null ? ' · target ' + Math.round(t * 100) + '%' : ''}`)}"/>`; }).join('');
  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="svg">${b}<text x="${P.l}" y="${H - 6}" class="ax">Dashed line = department target</text></svg>` + table(rows.map(([n, v, t]) => [n, v == null ? '—' : (v * 100).toFixed(1) + '%', t == null ? '' : Math.round(t * 100) + '%']), ['Department', 'Gross margin', 'Target']);
 }
