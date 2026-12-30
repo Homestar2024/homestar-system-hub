@@ -20,6 +20,9 @@
       }
       if (cur) { cur.open = true; runs.push(cur); }
       runs.forEach((r, i) => {
+        // RULE (Jacob 2026-12-30, Calvin OK): Jacob doesn't send On my way texts - Calvin does, and HCP starts the clock for everyone on the job.
+        // For Jacob only, time starts at "Time started"; On my way is ignored (his drive comes from the map on the timesheet).
+        let omwIgn = null; if (person === '83bc6d52-590d-480a-b552-e8aad48eb5b1' && r.omw && r.st && r.st > r.omw) { omwIgn = r.omw; r.s = r.st; r.omw = null; }
         const a = loc(r.s); if (a.d < T.from || a.d > T.to) return;
         const id = tr.id + ':' + i; const fx = (T.fix || {})[id] || {};
         // RULE (Calvin 2026-12-07): an HCP "Updated total job time" edit is the truth. Single-run trackers: end = Time started + edited total
@@ -31,6 +34,7 @@
         const f = [];
         const fmt = (iso) => { const t = loc(iso).t.split(':'); let h = +t[0]; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + t[1] + ' ' + ap; };
         const md = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: tz, month: 'short', day: 'numeric' });
+        if (omwIgn) f.push('On my way ' + md(omwIgn) + ' ' + fmt(omwIgn) + ' not counted (Calvin sends those) - starts at Time started');
         const useEdit = lastEd && runs.length === 1 && EDIT_WINS.has(person);
         if (useEdit) {
           endIso = new Date(new Date(r.st || r.s).getTime() + lastEd.duration_seconds * 1000).toISOString();
